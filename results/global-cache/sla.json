@@ -3,60 +3,60 @@
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "cn-cma-global-cache",
-  "prometheus_breach_hours": 44,
+  "prometheus_breach_hours": 53,
   "exempted_hours": 2,
-  "sla_breaches": 42,
+  "sla_breaches": 51,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "data-metoffice-noaa-global-cache",
-  "prometheus_breach_hours": 2,
+  "prometheus_breach_hours": 3,
   "exempted_hours": 2,
-  "sla_breaches": 0,
+  "sla_breaches": 1,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "de-dwd-global-cache",
-  "prometheus_breach_hours": 2,
+  "prometheus_breach_hours": 3,
   "exempted_hours": 2,
-  "sla_breaches": 0,
+  "sla_breaches": 1,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "jp-jma-global-cache",
-  "prometheus_breach_hours": 3,
+  "prometheus_breach_hours": 4,
   "exempted_hours": 2,
-  "sla_breaches": 1,
+  "sla_breaches": 2,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "kr-kma-global-cache",
-  "prometheus_breach_hours": 5,
+  "prometheus_breach_hours": 6,
   "exempted_hours": 2,
-  "sla_breaches": 3,
+  "sla_breaches": 4,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_cache": "sa-ncm-global-cache",
-  "prometheus_breach_hours": 133,
+  "prometheus_breach_hours": 142,
   "exempted_hours": 2,
-  "sla_breaches": 131,
+  "sla_breaches": 140,
   "complete": false,
-  "query_time": "2026-12-12T03:04:41Z"
+  "query_time": "2026-12-12T17:58:23Z"
  }
 ]
