@@ -65,6 +65,7 @@ If the default branch is protected against direct pushes, allow `github-actions[
 ## Settings in `config/global-services.json`
 
 - `require_collaborator` (default `true`): only the repository owner, organisation members and collaborators are accepted; anyone else gets a rejection comment. Set to `false` to accept any GitHub user; people who are not collaborators can then only edit or delete their own entries.
+- `allowed_submitters` (default `[]`): GitHub logins, e.g. `["alice", "bob"]` (case ignored), that may create, edit and delete any exemption like a collaborator, without being given write access to the repository. Only the owner and collaborators can change this list, since it lives on the default branch. Listed users cannot press *Run workflow* for the results page; the hourly run and the run after each Global Cache exemption cover it.
 - `duration_field`: label, help text and allowed range (default 0 to 8784 hours) of the exemption duration.
 - `comment_max_length`: maximum length of the description (default 2000).
 
