@@ -160,7 +160,7 @@ It works like the exemptions: each action opens a prefilled GitHub issue titled 
 }
 ```
 
-A listed user can create, edit and delete any outage of the services they are linked to, and nothing else. A single id without a list is also accepted. This list is separate from the exemption permissions: being a collaborator or in `allowed_submitters` gives no right here. The form only offers services that have at least one listed user. Only the owner and collaborators can change the list.
+A listed user can create, edit and delete any outage of the services they are linked to, and nothing else. A single id without a list is also accepted. This list is separate from the exemption permissions: being a collaborator or in `allowed_submitters` gives no right here. The form lists every Global Service; the check happens when the issue is processed, and a request for a service the author is not linked to is rejected with a comment. Only the owner and collaborators can change the list.
 
 **Rules:**
 
