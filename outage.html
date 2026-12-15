@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Service Planned Outage</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+  <nav class="top">
+    <a href="outage.html" id="nav-new" aria-current="page">New planned outage</a>
+    <a href="outages.html">View and edit outages</a>
+  </nav>
+
+  <h1 id="heading">Global Service planned outage</h1>
+  <p class="lead" id="lead">Announce a planned outage of a WIS2 Global Service. Submitting opens a prefilled GitHub issue; an automated check then adds the outage to the data file. Only the GitHub users linked to a Global Service can submit, and only for that service. All times are UTC.</p>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <form id="f" novalidate>
+    <div class="field">
+      <label for="service">Global Service</label>
+      <select id="service" required><option value="">Loading list…</option></select>
+      <div class="hint">Only services with at least one authorised GitHub user are listed.</div>
+      <div class="error" id="service-err"></div>
+    </div>
+
+    <div class="field">
+      <label for="comment">Description</label>
+      <textarea id="comment" required placeholder="Reason for the outage, e.g. planned maintenance and expected impact…"></textarea>
+      <div class="hint"><span id="count">0</span> / <span id="max">2000</span> characters</div>
+      <div class="error" id="comment-err"></div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="start">Start (UTC)</label>
+        <input type="datetime-local" id="start" step="60" required>
+        <div class="error" id="start-err"></div>
+      </div>
+      <div class="field">
+        <label for="end">End (UTC)</label>
+        <input type="datetime-local" id="end" step="60" required>
+        <div class="error" id="end-err"></div>
+      </div>
+    </div>
+    <div class="hint" id="duration">Duration: computed from start and end.</div>
+    <p></p>
+
+    <button type="submit" id="submit">Review and submit on GitHub</button>
+    <div class="status" id="status" role="status"></div>
+  </form>
+
+  <section id="summary">
+    <p>A new tab should have opened with a prefilled GitHub issue. Check it and press <strong>Create</strong>. If the tab did not open, <a id="issue-link" target="_blank" rel="noopener">open it here</a>.</p>
+    <pre id="preview"></pre>
+  </section>
+
+  <footer>Data: <code>outages/&lt;year&gt;-outages.jsonl</code> (year of the start date) · Authorised users: <code>config/outage-submitters.json</code></footer>
+</main>
+
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const serviceIndex = {};
+  const params = new URLSearchParams(location.search);
+  const editId = params.get('edit') ? Number(params.get('edit')) : null;
+  const editYear = params.get('year');
+  let cfg = null, ocfg = null, repo = '', original = null;
+
+  function fail(msg) {
+    $('status').className = 'status err';
+    $('status').textContent = msg;
+  }
+
+  // Only services linked to at least one GitHub user can receive outages.
+  function fillServices() {
+    const linked = new Set(Object.values(ocfg.submitters || {}));
+    const sel = $('service');
+    sel.innerHTML = '<option value="">Choose a Global Service…</option>';
+    for (const group of cfg.service_types) {
+      const services = group.services.filter((s) => linked.has(s.id));
+      for (const s of group.services) serviceIndex[s.id] = group.type;
+      if (!services.length) continue;
+      const og = document.createElement('optgroup');
+      og.label = SLA.plural(group.type);
+      for (const s of services) {
+        const o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = s.id + ' (' + s.centre + ')';
+        og.appendChild(o);
+      }
+      sel.appendChild(og);
+    }
+  }
+
+  // datetime-local gives "YYYY-MM-DDTHH:MM"; we treat it as UTC.
+  function toUtcIso(v) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(v)) return null;
+    const s = v.length === 16 ? v + ':00' : v;
+    const d = new Date(s + 'Z');
+    return isNaN(d) ? null : d.toISOString().replace('.000Z', 'Z');
+  }
+  const toLocalInput = (iso) => iso.slice(0, 16);
+
+  function showDuration() {
+    const start = toUtcIso($('start').value), end = toUtcIso($('end').value);
+    const min = start && end ? (Date.parse(end) - Date.parse(start)) / 60000 : 0;
+    $('duration').textContent = min > 0
+      ? `Duration: ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
+      : 'Duration: computed from start and end.';
+  }
+
+  function setErr(id, msg) {
+    $(id + '-err').textContent = msg || '';
+    $(id).setAttribute('aria-invalid', msg ? 'true' : 'false');
+    return !msg;
+  }
+
+  function validate() {
+    let ok = true;
+    const service = $('service').value;
+    const serviceType = serviceIndex[service];
+    ok &= setErr('service', service && serviceType ? '' : 'Choose a Global Service.');
+
+    const start = toUtcIso($('start').value);
+    const end = toUtcIso($('end').value);
+    const now = Date.now();
+    let startMsg = start ? '' : 'Enter a start date and time.';
+    if (start && (!original || start !== original.start) && Date.parse(start) <= now) {
+      startMsg = 'Start must be in the future: only planned outages can be recorded.';
+    }
+    ok &= setErr('start', startMsg);
+    let endMsg = end ? '' : 'Enter an end date and time.';
+    if (start && end && Date.parse(end) <= Date.parse(start)) endMsg = 'End must be after start.';
+    if (original && end && Date.parse(end) <= now) endMsg = endMsg || 'End must be in the future.';
+    ok &= setErr('end', endMsg);
+
+    const c = $('comment').value.trim();
+    const max = ocfg.comment_max_length || 2000;
+    let cMsg = '';
+    if (!c) cMsg = 'Add a short description.';
+    else if (c.length > max) cMsg = `Keep it under ${max} characters.`;
+    ok &= setErr('comment', cMsg);
+
+    if (!ok) return null;
+    return {
+      schema_version: 1,
+      action: editId ? 'update' : 'create',
+      ...(editId ? { id: editId } : {}),
+      global_service: service,
+      service_type: serviceType,
+      start, end,
+      comment: c
+    };
+  }
+
+  $('comment').addEventListener('input', () => { $('count').textContent = $('comment').value.length; });
+  $('start').addEventListener('input', showDuration);
+  $('end').addEventListener('input', showDuration);
+
+  $('f').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const rec = validate();
+    if (!rec) return fail('Please fix the fields above.');
+    if (!repo) return fail('Repository unknown: set "repository" (owner/name) in config/global-services.json.');
+    if (original && ['global_service', 'service_type', 'start', 'end', 'comment'].every((k) => original[k] === rec[k])) {
+      return fail('Nothing has changed.');
+    }
+    $('status').className = 'status'; $('status').textContent = '';
+    const prefix = ocfg.issue_title_prefix || '[Outage]';
+    const title = editId
+      ? `${prefix} update #${editId} ${rec.global_service} ${SLA.fmt(rec.start)}`
+      : `${prefix} ${rec.global_service} ${SLA.fmt(rec.start)}`;
+    const intro = editId
+      ? `This issue was created by the Global Service planned outage form to change outage #${editId}.`
+      : 'This issue was created by the Global Service planned outage form.';
+    const url = SLA.issueUrl(repo, title, rec, intro, SLA.OUTAGE_MARKER);
+    $('preview').textContent = JSON.stringify(rec, null, 2);
+    $('issue-link').href = url;
+    $('summary').style.display = 'block';
+    window.open(url, '_blank', 'noopener');
+  });
+
+  async function loadForEdit() {
+    $('heading').textContent = `Edit planned outage #${editId}`;
+    $('lead').textContent = 'Change the fields and submit. This opens a prefilled GitHub issue; an automated check then updates the outage in the data file. All times are UTC.';
+    $('submit').textContent = 'Review and submit change on GitHub';
+    $('nav-new').removeAttribute('aria-current');
+    const years = editYear ? [Number(editYear)] : await SLA.listOutageYears(repo);
+    for (const y of years) {
+      const rec = (await SLA.loadOutageYear(repo, y)).find((r) => r.issue === editId);
+      if (rec) return rec;
+    }
+    return null;
+  }
+
+  try {
+    [cfg, ocfg] = await Promise.all([SLA.loadConfig(), SLA.loadOutageSubmitters()]);
+  } catch (err) {
+    $('service').innerHTML = '<option value="">Could not load service list</option>';
+    $('submit').disabled = true;
+    return fail('Could not load the configuration (' + err.message + ').');
+  }
+  repo = SLA.detectRepo(cfg);
+  fillServices();
+  $('max').textContent = ocfg.comment_max_length || 2000;
+
+  if (editId) {
+    $('submit').disabled = true;
+    try {
+      original = await loadForEdit();
+    } catch (err) {
+      return fail('Could not load the outage (' + err.message + ').');
+    }
+    if (!original) return fail(`Outage #${editId} was not found. It may have been deleted.`);
+    if (Date.parse(original.end) <= Date.now()) {
+      $('notice').hidden = false;
+      $('notice').textContent = 'This outage is over and can no longer be edited.';
+    }
+    if (![...$('service').options].some((o) => o.value === original.global_service)) {
+      const o = document.createElement('option');
+      o.value = original.global_service;
+      o.textContent = original.global_service;
+      $('service').appendChild(o);
+    }
+    $('service').value = original.global_service;
+    $('comment').value = original.comment;
+    $('count').textContent = original.comment.length;
+    $('start').value = toLocalInput(original.start);
+    $('end').value = toLocalInput(original.end);
+    showDuration();
+    $('submit').disabled = false;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+name: Apply planned outage change from issue
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+# One ingestion at a time, so two submissions never race on the data file.
+concurrency:
+  group: ingest-outage
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  ingest:
+    if: startsWith(github.event.issue.title, '[Outage]') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate and apply
+        id: ingest
+        continue-on-error: true
+        env:
+          # Passed through env, never interpolated into the script, to avoid injection.
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_CREATED_AT: ${{ github.event.issue.created_at }}
+        run: python3 scripts/ingest_outage.py
+
+      - name: Commit and push
+        if: steps.ingest.outcome == 'success'
+        run: |
+          git add -A outages
+          if git diff --cached --quiet; then
+            echo "No change to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -F ingest-commit.txt
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 5))
+          done
+          echo "Push failed after 4 attempts" >&2
+          exit 1
+
+      - name: Report success and close
+        if: steps.ingest.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file ingest-result.md
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed
+
+      - name: Report rejection
+        if: steps.ingest.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file ingest-result.md
+          exit 1

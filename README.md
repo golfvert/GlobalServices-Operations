@@ -5,6 +5,7 @@ Two pages on GitHub Pages for recording SLA exemptions for WIS2 Global Services.
 - `index.html`: the form to add an exemption (also used to edit one).
 - `manage.html`: the list of exemptions for a year, with a pen icon to edit and a bin icon to delete each entry.
 - `results.html`: monthly Global Cache SLA breaches.
+- `outage.html` and `outages.html`: a separate app to announce, view and edit planned Global Service outages (see [Planned outages](#planned-outages)).
 
 ## How it works
 
@@ -140,3 +141,36 @@ The thresholds are constants at the top of the script in `results.html` (`RED_AB
 4. Monthly bar chart per cache: panel *Bar chart* (or *Time series* with bars), then the transformation *Grouping to matrix* with *Column* `global_cache`, *Row* `month_start`, *Cell value* `sla_breaches`. For a table, use *Table* with no transformation.
 
 The Pages copy is refreshed about a minute after each run.
+
+## Planned outages
+
+A separate pair of pages, with its own list of authorised users, to announce planned outages of a Global Service.
+
+- `outage.html`: the form to announce a planned outage (also used to edit one): Global Service, description, start and end (UTC). The duration is computed from start and end.
+- `outages.html`: the list of outages for a year, with their status (*Planned*, *In progress*, *Over*), a pen icon to edit and a bin icon to delete.
+
+It works like the exemptions: each action opens a prefilled GitHub issue titled `[Outage] ...` with a JSON block and the `<!-- wis2-outage -->` marker; `.github/workflows/ingest-outage.yml` runs `scripts/ingest_outage.py`, which updates the data, comments on the issue and closes it, or comments with the reasons and leaves it open.
+
+**Who can submit:** `config/outage-submitters.json` links each GitHub login (case ignored) to exactly one Global Service id from `config/global-services.json`:
+
+```json
+"submitters": {
+  "golfvert": "fr-meteofrance-global-broker"
+}
+```
+
+A listed user can create, edit and delete any outage of their own service, and nothing else. This list is separate from the exemption permissions: being a collaborator or in `allowed_submitters` gives no right here. The form only offers services that have at least one listed user. Only the owner and collaborators can change the list.
+
+**Rules:**
+
+- A new outage must start in the future: only planned outages can be recorded.
+- An edit must leave the end in the future (an outage that is over can no longer be edited), and a changed start must also be in the future.
+- An outage can be deleted at any time.
+
+**Record format** (`outages/<year>-outages.jsonl`, in the file of the year the outage starts, sorted by start time; `outages/index.json` lists the files):
+
+```json
+{"schema_version":1,"issue":40,"global_service":"fr-meteofrance-global-broker","service_type":"Global Broker","start":"2027-01-10T08:00:00Z","end":"2027-01-10T10:00:00Z","duration_minutes":120,"comment":"...","submitted_by":"golfvert","submitted_at":"2026-12-15T16:02:11Z"}
+```
+
+As for exemptions, `issue` is the outage's id, and an edited record also has `updated_by`, `updated_at` and `change_issues`. Outages are not used in the SLA computation.

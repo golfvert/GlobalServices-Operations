@@ -1,4 +1,5 @@
-// Shared helpers for the entry form (index.html) and the list page (manage.html).
+// Shared helpers for the exemption pages (index.html, manage.html, results.html)
+// and the outage pages (outage.html, outages.html).
 window.SLA = (() => {
   const DATA_DIR = 'data';
   const fileForYear = (year) => `${DATA_DIR}/${year}-sla-exemptions.jsonl`;
@@ -51,12 +52,12 @@ window.SLA = (() => {
     return parseJsonl(await readRepoFile(repo, fileForYear(year)));
   }
 
-  function issueUrl(repo, title, payload, intro) {
+  function issueUrl(repo, title, payload, intro, marker = 'wis2-sla-exemption') {
     const body = [
       intro,
       'Do not edit the JSON block below; an automated check will validate it and update the data file.',
       '',
-      '<!-- wis2-sla-exemption -->',
+      `<!-- ${marker} -->`,
       '```json',
       JSON.stringify(payload, null, 2),
       '```'
@@ -76,5 +77,27 @@ window.SLA = (() => {
   const plural = (type) => type + (type.endsWith('s') ? '' : 's');
   const serviceLabel = (rec) => rec.global_service === ALL ? `All ${plural(rec.service_type)}` : rec.global_service;
 
-  return { ALL, plural, serviceLabel, fileForYear, loadConfig, detectRepo, listYears, loadYear, issueUrl, fmt, readJson };
+  // Planned outages: outages/<year>-outages.jsonl, listed in outages/index.json.
+  const OUTAGES_DIR = 'outages';
+  const OUTAGE_MARKER = 'wis2-outage';
+  const outageFileForYear = (year) => `${OUTAGES_DIR}/${year}-outages.jsonl`;
+
+  async function loadOutageSubmitters() {
+    const r = await fetch('config/outage-submitters.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('config/outage-submitters.json: HTTP ' + r.status);
+    return r.json();
+  }
+
+  async function listOutageYears(repo) {
+    const text = await readRepoFile(repo, `${OUTAGES_DIR}/index.json`);
+    if (!text) return [];
+    return JSON.parse(text).files.map((f) => f.year).sort((a, b) => b - a);
+  }
+
+  async function loadOutageYear(repo, year) {
+    return parseJsonl(await readRepoFile(repo, outageFileForYear(year)));
+  }
+
+  return { ALL, plural, serviceLabel, fileForYear, loadConfig, detectRepo, listYears, loadYear, issueUrl, fmt, readJson,
+           OUTAGE_MARKER, outageFileForYear, loadOutageSubmitters, listOutageYears, loadOutageYear };
 })();
