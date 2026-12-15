@@ -1,8 +1,8 @@
 {
-  "_comment": "Who may create, edit and delete planned outages. Each GitHub login (case ignored) is linked to exactly one Global Service id from config/global-services.json, and can only manage outages of that service. Separate from the SLA exemption permissions.",
+  "_comment": "Who may create, edit and delete planned outages. Each GitHub login (case ignored) is linked to a list of one or more Global Service ids from config/global-services.json, and can only manage outages of those services. Separate from the SLA exemption permissions.",
   "issue_title_prefix": "[Outage]",
   "comment_max_length": 2000,
   "submitters": {
-    "golfvert": "fr-meteofrance-global-broker"
+    "golfvert": ["fr-meteofrance-global-broker"]
   }
 }

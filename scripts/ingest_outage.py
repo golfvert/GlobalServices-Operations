@@ -6,8 +6,8 @@ The issue body holds a JSON block with an "action":
   update  - replace the fields of outage "id"
   delete  - remove outage "id"
 
-Who may do what comes from config/outage-submitters.json: each GitHub login is linked to one
-Global Service and can only manage outages of that service. Repository collaborators get no
+Who may do what comes from config/outage-submitters.json: each GitHub login is linked to one or
+more Global Services (a list, or a single id) and can only manage outages of those services. Repository collaborators get no
 extra rights here.
 
 Outages are planned: a new outage must start in the future. An edit must leave the outage
@@ -131,14 +131,18 @@ def parse_time(value, name, errors):
     return utc(value)
 
 
-def validate_fields(entry, services, my_service, max_len, now, old=None):
+def services_text(ids):
+    return ", ".join(f"`{s}`" for s in sorted(ids))
+
+
+def validate_fields(entry, services, my_services, max_len, now, old=None):
     """Check the fields of a create (old is None) or update request."""
     errors = []
     svc = entry.get("global_service")
     if svc not in services:
         errors.append(f"`global_service` `{svc}` is not in the configured list.")
-    elif svc != my_service:
-        errors.append(f"You can only manage outages of `{my_service}`.")
+    elif svc not in my_services:
+        errors.append(f"You can only manage outages of {services_text(my_services)}.")
     elif entry.get("service_type") != services[svc]:
         errors.append(f"`service_type` must be `{services[svc]}` for `{svc}`.")
 
@@ -191,7 +195,9 @@ def main():
         services = {s["id"]: g["type"] for g in json.load(fh)["service_types"] for s in g["services"]}
     with open(SUBMITTERS_PATH, encoding="utf-8") as fh:
         scfg = json.load(fh)
-    submitters = {str(k).strip().lower(): v for k, v in scfg.get("submitters", {}).items()}
+    # login -> set of Global Service ids; a value can be a list of ids or a single id.
+    submitters = {str(k).strip().lower(): {v} if isinstance(v, str) else set(v)
+                  for k, v in scfg.get("submitters", {}).items()}
     max_len = scfg.get("comment_max_length", 2000)
 
     issue = int(os.environ["ISSUE_NUMBER"])
@@ -199,10 +205,10 @@ def main():
     now = get_now()
     stamp = os.environ.get("ISSUE_CREATED_AT", "") or iso(now)
 
-    my_service = submitters.get(author.lower())
-    if not my_service:
+    my_services = submitters.get(author.lower())
+    if not my_services:
         write(RESULT_PATH, f"Sorry @{author}, you are not listed in `config/outage-submitters.json`. "
-                           "Ask a maintainer to link your GitHub account to your Global Service, then reopen this issue.")
+                           "Ask a maintainer to link your GitHub account to your Global Service(s), then reopen this issue.")
         return 1
 
     try:
@@ -230,7 +236,7 @@ def main():
     if action == "create":
         if "id" in entry:
             return reject("A new outage must not carry an `id`.")
-        errors, start, end = validate_fields(entry, services, my_service, max_len, now)
+        errors, start, end = validate_fields(entry, services, my_services, max_len, now)
         if errors:
             return reject(errors)
         rec = {"schema_version": 1, "issue": issue, **fields_from(entry, start, end),
@@ -247,8 +253,9 @@ def main():
     old = records.get(target)
     if old is None:
         return reject(f"Outage #{target} was not found. It may already have been deleted.")
-    if old["global_service"] != my_service:
-        return reject(f"Outage #{target} is for `{old['global_service']}`; you can only manage outages of `{my_service}`.")
+    if old["global_service"] not in my_services:
+        return reject(f"Outage #{target} is for `{old['global_service']}`; you can only manage outages of "
+                      f"{services_text(my_services)}.")
 
     if action == "delete":
         if set(entry) - {"schema_version", "action", "id"}:
@@ -259,7 +266,7 @@ def main():
         write(RESULT_PATH, f"Deleted outage #{target} from `{year_path(old['start'][:4])}`. It was:\n\n{show(old)}")
         return 0
 
-    errors, start, end = validate_fields(entry, services, my_service, max_len, now, old)
+    errors, start, end = validate_fields(entry, services, my_services, max_len, now, old)
     if errors:
         return reject(errors)
     new = {**old, **fields_from(entry, start, end), "updated_by": author, "updated_at": stamp,
