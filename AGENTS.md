@@ -25,7 +25,7 @@ Guidance for AI coding agents working in this repository. User-facing behaviour,
 - `config/global-services.json` is the single source of truth for services, the issue title prefix and the form limits. It is read by the form (`assets/common.js`), `ingest_issue.py` and `global_cache_sla.py`.
 - `global_service: "all"` (every service of a `service_type`) is handled in three places: validation in `ingest_issue.py`, expansion to every configured cache in `global_cache_sla.py`, and labels in `assets/common.js` / the pages. A change to its meaning must update all three.
 - The issue JSON contract (`schema_version`, `action`, `id`, fields) is produced by the pages and checked strictly by `ingest_issue.py`, which rejects unknown keys. Change both sides together. The same goes for the outage pages and `ingest_outage.py`.
-- The two apps have separate permissions: exemptions use collaborators plus `allowed_submitters` in `config/global-services.json`; outages use only `config/outage-submitters.json` (one Global Service per GitHub login). Don't mix them.
+- The two apps have separate permissions: exemptions use collaborators plus `allowed_submitters` in `config/global-services.json`; outages use only `config/outage-submitters.json` (each GitHub login linked to a list of Global Services). Don't mix them.
 - SLA computation: exempted hours count in the month the exemption **starts**; a full month's file is rewritten only when its numbers change. The results thresholds (`RED_ABOVE`, `TERMINATE_ABOVE`, `SUSPEND_ABOVE`) are constants in `results.html`.
 - Update `README.md` whenever behaviour, a file or a setting changes. It is written in plain English with British spelling.
 

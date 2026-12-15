@@ -14,7 +14,7 @@
   </nav>
 
   <h1 id="heading">Global Service planned outage</h1>
-  <p class="lead" id="lead">Announce a planned outage of a WIS2 Global Service. Submitting opens a prefilled GitHub issue; an automated check then adds the outage to the data file. Only the GitHub users linked to a Global Service can submit, and only for that service. All times are UTC.</p>
+  <p class="lead" id="lead">Announce a planned outage of a WIS2 Global Service. Submitting opens a prefilled GitHub issue; an automated check then adds the outage to the data file. Only the GitHub users linked to a Global Service can submit, and only for the services they are linked to. All times are UTC.</p>
 
   <div class="notice" id="notice" hidden></div>
 
@@ -77,7 +77,7 @@
 
   // Only services linked to at least one GitHub user can receive outages.
   function fillServices() {
-    const linked = new Set(Object.values(ocfg.submitters || {}));
+    const linked = new Set(Object.values(ocfg.submitters || {}).flat());
     const sel = $('service');
     sel.innerHTML = '<option value="">Choose a Global Service…</option>';
     for (const group of cfg.service_types) {

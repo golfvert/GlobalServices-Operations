@@ -151,15 +151,16 @@ A separate pair of pages, with its own list of authorised users, to announce pla
 
 It works like the exemptions: each action opens a prefilled GitHub issue titled `[Outage] ...` with a JSON block and the `<!-- wis2-outage -->` marker; `.github/workflows/ingest-outage.yml` runs `scripts/ingest_outage.py`, which updates the data, comments on the issue and closes it, or comments with the reasons and leaves it open.
 
-**Who can submit:** `config/outage-submitters.json` links each GitHub login (case ignored) to exactly one Global Service id from `config/global-services.json`:
+**Who can submit:** `config/outage-submitters.json` links each GitHub login (case ignored) to a list of one or more Global Service ids from `config/global-services.json`:
 
 ```json
 "submitters": {
-  "golfvert": "fr-meteofrance-global-broker"
+  "golfvert": ["fr-meteofrance-global-broker"],
+  "another-login": ["de-dwd-global-cache", "de-dwd-global-discovery-catalogue"]
 }
 ```
 
-A listed user can create, edit and delete any outage of their own service, and nothing else. This list is separate from the exemption permissions: being a collaborator or in `allowed_submitters` gives no right here. The form only offers services that have at least one listed user. Only the owner and collaborators can change the list.
+A listed user can create, edit and delete any outage of the services they are linked to, and nothing else. A single id without a list is also accepted. This list is separate from the exemption permissions: being a collaborator or in `allowed_submitters` gives no right here. The form only offers services that have at least one listed user. Only the owner and collaborators can change the list.
 
 **Rules:**
 
