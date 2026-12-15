@@ -22,7 +22,6 @@
     <div class="field">
       <label for="service">Global Service</label>
       <select id="service" required><option value="">Loading list…</option></select>
-      <div class="hint">Only services with at least one authorised GitHub user are listed.</div>
       <div class="error" id="service-err"></div>
     </div>
 
@@ -50,6 +49,7 @@
 
     <button type="submit" id="submit">Review and submit on GitHub</button>
     <div class="status" id="status" role="status"></div>
+    <p class="hint">All Global Services are listed, but you can only announce outages for the services your GitHub account is linked to in <code>config/outage-submitters.json</code>. This is checked after you create the issue on GitHub: a request for any other service is rejected with a comment on the issue.</p>
   </form>
 
   <section id="summary">
@@ -75,18 +75,15 @@
     $('status').textContent = msg;
   }
 
-  // Only services linked to at least one GitHub user can receive outages.
+  // Every Global Service is listed; who may submit for which service is checked by the workflow.
   function fillServices() {
-    const linked = new Set(Object.values(ocfg.submitters || {}).flat());
     const sel = $('service');
     sel.innerHTML = '<option value="">Choose a Global Service…</option>';
     for (const group of cfg.service_types) {
-      const services = group.services.filter((s) => linked.has(s.id));
-      for (const s of group.services) serviceIndex[s.id] = group.type;
-      if (!services.length) continue;
       const og = document.createElement('optgroup');
       og.label = SLA.plural(group.type);
-      for (const s of services) {
+      for (const s of group.services) {
+        serviceIndex[s.id] = group.type;
         const o = document.createElement('option');
         o.value = s.id;
         o.textContent = s.id + ' (' + s.centre + ')';
