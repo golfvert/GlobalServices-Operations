@@ -1,6 +1,6 @@
-# Global Services SLA Exemption
+# Global Services Operations
 
-Two pages on GitHub Pages for recording SLA exemptions for WIS2 Global Services. Entries are stored as JSON Lines, one file per year, which a separate workflow can turn into monthly numbers.
+Pages on GitHub Pages, at `https://golfvert.github.io/GlobalServices-Operations/`, for WIS2 Global Services: recording SLA exemptions, showing monthly Global Cache SLA results, and announcing planned outages. Entries are stored as JSON Lines, one file per year.
 
 - `index.html`: the form to add an exemption (also used to edit one).
 - `manage.html`: the list of exemptions for a year, with a pen icon to edit and a bin icon to delete each entry.
@@ -136,7 +136,7 @@ The thresholds are constants at the top of the script in `results.html` (`RED_AB
 
 1. Add an Infinity data source (no authentication needed: the file is public on GitHub Pages).
 2. In a panel query: *Type* `JSON`, *Parser* `Backend`, *Source* `URL`, *Method* `GET`,
-   *URL* `https://golfvert.github.io/GlobalServices-SLA-Exemption/results/global-cache/sla.json`.
+   *URL* `https://golfvert.github.io/GlobalServices-Operations/results/global-cache/sla.json`.
 3. Columns: `month_start` as *Timestamp*, `global_cache` as *String*, `sla_breaches`, `prometheus_breach_hours` and `exempted_hours` as *Number*, `complete` as *Boolean*.
 4. Monthly bar chart per cache: panel *Bar chart* (or *Time series* with bars), then the transformation *Grouping to matrix* with *Column* `global_cache`, *Row* `month_start`, *Cell value* `sla_breaches`. For a table, use *Table* with no transformation.
 
