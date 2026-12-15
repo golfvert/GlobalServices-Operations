@@ -218,11 +218,14 @@ def main():
     issue = int(os.environ["ISSUE_NUMBER"])
     author = os.environ.get("ISSUE_AUTHOR", "")
     association = os.environ.get("ISSUE_AUTHOR_ASSOCIATION", "NONE")
-    is_collaborator = association in ALLOWED_ASSOCIATIONS
+    # Collaborators and the users listed in allowed_submitters (GitHub logins, case ignored) have the
+    # same rights over exemptions. The login comes from GitHub, never from the issue body.
+    allowed = {str(u).strip().lower() for u in cfg.get("allowed_submitters", [])}
+    is_collaborator = association in ALLOWED_ASSOCIATIONS or author.lower() in allowed
 
     if cfg.get("require_collaborator", True) and not is_collaborator:
-        write(RESULT_PATH, f"Sorry @{author}, only repository collaborators can submit SLA exemptions. "
-                           "Ask a maintainer to add you, then reopen this issue.")
+        write(RESULT_PATH, f"Sorry @{author}, only repository collaborators and allowed submitters can submit "
+                           "SLA exemptions. Ask a maintainer to add you, then reopen this issue.")
         return 1
 
     try:
@@ -274,7 +277,7 @@ def main():
     if old is None:
         return reject(f"Exemption #{target} was not found. It may already have been deleted.")
     if not is_collaborator and old.get("submitted_by") != author:
-        return reject(f"Only collaborators or the original submitter (@{old.get('submitted_by')}) can change #{target}.")
+        return reject(f"Only collaborators, allowed submitters or the original submitter (@{old.get('submitted_by')}) can change #{target}.")
 
     if action == "delete":
         if set(entry) - {"schema_version", "action", "id"}:

@@ -3,6 +3,7 @@
   "repository": "golfvert/GlobalServices-SLA-Exemption",
   "issue_title_prefix": "[SLA Exemption]",
   "require_collaborator": true,
+  "allowed_submitters": [],
   "duration_field": {
     "label": "Exemption duration (in hours)",
     "help": "Whole hours of SLA exemption requested.",
