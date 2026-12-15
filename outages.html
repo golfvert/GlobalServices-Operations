@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planned Outages List</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  main { max-width: 1100px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+  .toolbar .field { margin: 0; }
+  .toolbar select, .toolbar input { width: auto; min-width: 160px; }
+  .toolbar button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  .totals { color: var(--muted); margin-bottom: 10px; font-size: .9rem; }
+  .table-wrap { position: relative; overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; white-space: nowrap; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.svc { white-space: nowrap; }
+  td.when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.desc { min-width: 220px; max-width: 380px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td.actions { white-space: nowrap; }
+  .icon-btn { background: transparent; color: var(--muted); padding: 6px; border-radius: 6px; line-height: 0; }
+  .icon-btn:hover { background: var(--code); color: var(--text); }
+  .icon-btn.danger:hover { color: var(--error); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  tr.confirm td { background: var(--code); }
+  .confirm-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .confirm-box button { padding: 6px 12px; font-size: .9rem; }
+  .confirm-box .danger { background: var(--error); color: #fff; }
+  .confirm-box .secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .empty { padding: 24px; color: var(--muted); text-align: center; }
+  .state { display: inline-block; font-size: .8rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border); color: var(--muted); }
+  .state.live { color: var(--error); border-color: var(--error); }
+  .state.next { color: var(--accent); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <nav class="top">
+    <a href="outage.html">New planned outage</a>
+    <a href="outages.html" aria-current="page">View and edit outages</a>
+  </nav>
+
+  <h1>Planned outages</h1>
+  <p class="lead">Edit <span aria-hidden="true">✎</span> or delete <span aria-hidden="true">🗑</span> an outage. Each change opens a prefilled GitHub issue; the data file is updated about a minute after you press <strong>Create</strong>. Only the GitHub users linked to a Global Service can change its outages, and an outage that is over can no longer be edited. All times are UTC.</p>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <div class="toolbar">
+    <div class="field">
+      <label for="year">Year</label>
+      <select id="year"><option>Loading…</option></select>
+    </div>
+    <div class="field">
+      <label for="filter">Global Service</label>
+      <select id="filter"><option value="">All services</option></select>
+    </div>
+    <button type="button" class="secondary" id="refresh">Refresh</button>
+  </div>
+
+  <div class="totals" id="totals"></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>#</th><th>Global Service</th><th>Status</th><th>Start</th><th>End</th><th>Duration</th><th>Description</th><th>Submitted by</th><th><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <footer>Source: <code id="source">outages/</code> · Authorised users: <code>config/outage-submitters.json</code></footer>
+</main>
+
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+  let cfg, ocfg, repo, records = [];
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function notice(msg, isErr) {
+    $('notice').hidden = !msg;
+    $('notice').className = 'notice' + (isErr ? ' err' : '');
+    $('notice').textContent = msg || '';
+  }
+
+  const duration = (m) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  function state(r) {
+    const now = Date.now();
+    if (Date.parse(r.end) <= now) return ['over', 'Over'];
+    if (Date.parse(r.start) <= now) return ['live', 'In progress'];
+    return ['next', 'Planned'];
+  }
+
+  function render() {
+    const svc = $('filter').value;
+    const list = records.filter((r) => !svc || r.global_service === svc)
+      .sort((a, b) => b.start.localeCompare(a.start) || b.issue - a.issue);
+    const upcoming = list.filter((r) => state(r)[0] !== 'over').length;
+    $('totals').textContent = `${list.length} outage${list.length === 1 ? '' : 's'} · ${upcoming} planned or in progress`;
+    if (!list.length) {
+      $('rows').innerHTML = '<tr><td colspan="9" class="empty">No outages for this selection.</td></tr>';
+      return;
+    }
+    $('rows').innerHTML = list.map((r) => `
+      <tr data-id="${r.issue}">
+        <td class="num"><a href="https://github.com/${esc(repo)}/issues/${r.issue}" target="_blank" rel="noopener">${r.issue}</a></td>
+        <td class="svc">${esc(r.global_service)}</td>
+        <td><span class="state ${state(r)[0]}">${state(r)[1]}</span></td>
+        <td class="when">${esc(SLA.fmt(r.start))}</td>
+        <td class="when">${esc(SLA.fmt(r.end))}</td>
+        <td class="num">${esc(duration(r.duration_minutes))}</td>
+        <td class="desc">${esc(r.comment)}</td>
+        <td>${esc(r.updated_by ? `${r.submitted_by} (edited by ${r.updated_by})` : r.submitted_by)}</td>
+        <td class="actions">
+          ${state(r)[0] === 'over' ? '' : `<button type="button" class="icon-btn" data-act="edit" title="Edit" aria-label="Edit outage ${r.issue}">${PEN}</button>`}
+          <button type="button" class="icon-btn danger" data-act="delete" title="Delete" aria-label="Delete outage ${r.issue}">${BIN}</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function askDelete(tr, rec) {
+    document.querySelectorAll('tr.confirm').forEach((x) => x.remove());
+    const row = document.createElement('tr');
+    row.className = 'confirm';
+    row.innerHTML = `<td colspan="9"><div class="confirm-box">
+      <span>Delete outage #${rec.issue} (${esc(rec.global_service)}, ${esc(SLA.fmt(rec.start))})?</span>
+      <button type="button" class="danger" data-act="confirm-delete">Delete on GitHub</button>
+      <button type="button" class="secondary" data-act="cancel">Cancel</button></div></td>`;
+    tr.after(row);
+    row.querySelector('[data-act="cancel"]').onclick = () => row.remove();
+    row.querySelector('[data-act="confirm-delete"]').onclick = () => {
+      const payload = { schema_version: 1, action: 'delete', id: rec.issue };
+      const url = SLA.issueUrl(repo,
+        `${ocfg.issue_title_prefix || '[Outage]'} delete #${rec.issue} ${rec.global_service} ${SLA.fmt(rec.start)}`,
+        payload, `This issue was created by the Global Service planned outage list to delete outage #${rec.issue}.`,
+        SLA.OUTAGE_MARKER);
+      row.remove();
+      notice(`A GitHub issue to delete #${rec.issue} has opened in a new tab. Press Create there, then Refresh here after about a minute.`);
+      window.open(url, '_blank', 'noopener');
+    };
+  }
+
+  $('rows').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const rec = records.find((r) => r.issue === Number(tr.dataset.id));
+    if (!rec) return;
+    if (btn.dataset.act === 'edit') {
+      location.href = `outage.html?edit=${rec.issue}&year=${rec.start.slice(0, 4)}`;
+    } else if (btn.dataset.act === 'delete') {
+      askDelete(tr, rec);
+    }
+  });
+
+  async function loadSelectedYear() {
+    const y = $('year').value;
+    if (!y) { records = []; render(); return; }
+    $('rows').innerHTML = '<tr><td colspan="9" class="empty">Loading…</td></tr>';
+    $('source').textContent = SLA.outageFileForYear(y);
+    try {
+      records = await SLA.loadOutageYear(repo, y);
+    } catch (err) {
+      records = [];
+      notice('Could not load ' + SLA.outageFileForYear(y) + ' (' + err.message + ').', true);
+    }
+    const ids = [...new Set(records.map((r) => r.global_service))].sort();
+    const keep = $('filter').value;
+    $('filter').innerHTML = '<option value="">All services</option>' + ids.map((s) => `<option>${esc(s)}</option>`).join('');
+    if (ids.includes(keep)) $('filter').value = keep;
+    render();
+  }
+
+  async function loadYears() {
+    const keep = $('year').value;
+    const years = await SLA.listOutageYears(repo);
+    if (!years.length) {
+      $('year').innerHTML = '<option value="">No data yet</option>';
+    } else {
+      $('year').innerHTML = years.map((y) => `<option>${y}</option>`).join('');
+      if (years.map(String).includes(keep)) $('year').value = keep;
+    }
+    await loadSelectedYear();
+  }
+
+  $('year').addEventListener('change', loadSelectedYear);
+  $('filter').addEventListener('change', render);
+  $('refresh').addEventListener('click', () => { notice(''); loadYears().catch((e) => notice(e.message, true)); });
+
+  try {
+    [cfg, ocfg] = await Promise.all([SLA.loadConfig(), SLA.loadOutageSubmitters()]);
+    repo = SLA.detectRepo(cfg);
+    await loadYears();
+  } catch (err) {
+    notice('Could not load the data (' + err.message + ').', true);
+    $('rows').innerHTML = '<tr><td colspan="9" class="empty">No data.</td></tr>';
+  }
+})();
+</script>
+</body>
+</html>
