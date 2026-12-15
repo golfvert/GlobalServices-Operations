@@ -52,8 +52,8 @@
    "month": "2026-12",
    "complete": false,
    "period_start": "2026-12-01T00:00:00Z",
-   "period_end": "2026-12-15T09:48:13Z",
-   "query_time": "2026-12-15T09:48:13Z",
+   "period_end": "2026-12-15T10:38:14Z",
+   "query_time": "2026-12-15T10:38:14Z",
    "caches": {
     "cn-cma-global-cache": {
      "prometheus_breach_hours": 92,
