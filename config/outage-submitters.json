@@ -3,6 +3,7 @@
   "issue_title_prefix": "[Outage]",
   "comment_max_length": 2000,
   "submitters": {
-    "golfvert": ["fr-meteofrance-global-broker"]
+    "golfvert": ["fr-meteofrance-global-broker"],
+    "elgarraichemseddine": ["ma-marocmeteo-global-monitor"]
   }
 }
