@@ -1,6 +1,6 @@
 {
   "_comment": "Edit this file to add, rename or retire Global Services. The form and the ingestion workflow both read it. Source: WMO 'WIS 2.0 Global Services' page (last update 28 Oct 2025), checked 3 Dec 2026.",
-  "repository": "golfvert/GlobalServices-SLA-Exemption",
+  "repository": "golfvert/GlobalServices-Operations",
   "issue_title_prefix": "[SLA Exemption]",
   "require_collaborator": true,
   "allowed_submitters": [],
