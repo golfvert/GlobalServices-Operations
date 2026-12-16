@@ -147,7 +147,7 @@ The Pages copy is refreshed about a minute after each run.
 A separate pair of pages, with its own list of authorised users, to announce planned outages of a Global Service.
 
 - `outage.html`: the form to announce a planned outage (also used to edit one): Global Service, description, start and end (UTC). The duration is computed from start and end.
-- `outages.html`: the list of outages for a year, with their status (*Planned*, *In progress*, *Over*), a pen icon to edit and a bin icon to delete.
+- `outages.html`: the list of outages for a year, with their status (*Planned*, *In progress*, *Over*), a pen icon to edit and a bin icon to delete. An outage that is over shows a shield icon instead of the pen: it opens a prefilled `[SLA Exemption]` issue that records the outage as an SLA exemption, with the same Global Service, start and end, the description prefixed with `Planned outage #<n>:`, and the duration rounded up to whole hours but at most 4 (`EXEMPTION_MAX_HOURS` in `outages.html`). The hours can then be changed with the pen on `manage.html`. This issue is an ordinary exemption request, so it is checked against the exemption permissions, not `config/outage-submitters.json`.
 
 It works like the exemptions: each action opens a prefilled GitHub issue titled `[Outage] ...` with a JSON block and the `<!-- wis2-outage -->` marker; `.github/workflows/ingest-outage.yml` runs `scripts/ingest_outage.py`, which updates the data, comments on the issue and closes it, or comments with the reasons and leaves it open.
 
