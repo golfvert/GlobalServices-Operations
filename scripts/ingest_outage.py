@@ -23,6 +23,7 @@ Optional:
   SERVICES_PATH    (default config/global-services.json)
   SUBMITTERS_PATH  (default config/outage-submitters.json)
   OUTAGES_DIR      (default outages)
+  DATA_DIR         (default data) - SLA exemptions, read to find outages already transferred
   RESULT_PATH      (default ingest-result.md)  - Markdown posted back on the issue
   COMMIT_PATH      (default ingest-commit.txt) - commit message for the workflow
   NOW              override "now" (ISO 8601 UTC), for tests
@@ -40,6 +41,7 @@ from datetime import datetime, timezone
 SERVICES_PATH = os.environ.get("SERVICES_PATH", "config/global-services.json")
 SUBMITTERS_PATH = os.environ.get("SUBMITTERS_PATH", "config/outage-submitters.json")
 OUTAGES_DIR = os.environ.get("OUTAGES_DIR", "outages")
+DATA_DIR = os.environ.get("DATA_DIR", "data")
 RESULT_PATH = os.environ.get("RESULT_PATH", "ingest-result.md")
 COMMIT_PATH = os.environ.get("COMMIT_PATH", "ingest-commit.txt")
 MARKER = "<!-- wis2-outage -->"
@@ -85,6 +87,19 @@ def load_all():
                     rec = json.loads(line)
                     records[rec["issue"]] = rec
     return records
+
+
+def transferred():
+    """Return {outage id: exemption id} for the outages recorded as an SLA exemption (its "outage" field)."""
+    out = {}
+    for path in glob.glob(os.path.join(DATA_DIR, "*-sla-exemptions.jsonl")):
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    rec = json.loads(line)
+                    if isinstance(rec.get("outage"), int):
+                        out[rec["outage"]] = rec["issue"]
+    return out
 
 
 def save_all(records):
@@ -256,6 +271,9 @@ def main():
     if old["global_service"] not in my_services:
         return reject(f"Outage #{target} is for `{old['global_service']}`; you can only manage outages of "
                       f"{services_text(my_services)}.")
+    if target in transferred():
+        return reject(f"Outage #{target} has been recorded as SLA exemption #{transferred()[target]}; "
+                      "it can no longer be edited or deleted.")
 
     if action == "delete":
         if set(entry) - {"schema_version", "action", "id"}:

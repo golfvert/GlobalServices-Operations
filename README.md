@@ -41,6 +41,7 @@ The issue trail doubles as an audit log: who added, changed or deleted what, and
 - `issue` is the exemption's id: the number of the issue that created it. It never changes, even after edits.
 - `global_service` can be `"all"`: one exemption for every service of `service_type` (e.g. a problem affecting all Global Caches). The form offers it as the first choice of each group ("All Global Caches", "All Global Brokers"…; the hours count once for each of those services). The SLA computation adds its hours to every configured Global Cache.
 - `exemption_hours` is what the user typed; `duration_minutes` is computed from `start` and `end`.
+- An exemption made from a planned outage (the shield on `outages.html`) also has `outage`: that outage's id. It is set only when the exemption is created and is kept by later edits. The outage must be over, not already transferred, and have the same `global_service`, `service_type`, `start` and `end`.
 - After an edit the record also has `updated_by`, `updated_at` and `change_issues` (the issues that changed it). If an edit moves the start into another year, the record moves to that year's file.
 - Each file is sorted by start time.
 - An exemption that crosses into the next month (or year) is stored once, in the file of its start year; the monthly workflow should split it by `start`/`end`.
@@ -147,7 +148,7 @@ The Pages copy is refreshed about a minute after each run.
 A separate pair of pages, with its own list of authorised users, to announce planned outages of a Global Service.
 
 - `outage.html`: the form to announce a planned outage (also used to edit one): Global Service, description, start and end (UTC). The duration is computed from start and end.
-- `outages.html`: the list of outages for a year, with their status (*Planned*, *In progress*, *Over*), a pen icon to edit and a bin icon to delete.
+- `outages.html`: the list of outages for a year, with their status (*Planned*, *In progress*, *Over*), a pen icon to edit, a bin icon to delete and a shield icon to add the outage to the SLA exemptions. The pen is greyed out once the outage is over, and the shield until it is. The shield opens a prefilled `[SLA Exemption]` issue that records the outage as an SLA exemption, with the same Global Service, start and end, the description prefixed with `Planned outage #<n>:`, and the duration rounded up to whole hours but at most 4 (`EXEMPTION_MAX_HOURS` in `outages.html`). The hours can then be changed with the pen on `manage.html`. This issue is an ordinary exemption request, so it is checked against the exemption permissions, not `config/outage-submitters.json`. Once the exemption is recorded, the outage shows a link to it instead of the three icons: it can no longer be edited, deleted or transferred again (`ingest_outage.py` and `ingest_issue.py` refuse it). If that exemption is deleted, the outage can be transferred again.
 
 It works like the exemptions: each action opens a prefilled GitHub issue titled `[Outage] ...` with a JSON block and the `<!-- wis2-outage -->` marker; `.github/workflows/ingest-outage.yml` runs `scripts/ingest_outage.py`, which updates the data, comments on the issue and closes it, or comments with the reasons and leaves it open.
 
@@ -166,7 +167,7 @@ A listed user can create, edit and delete any outage of the services they are li
 
 - A new outage must start in the future: only planned outages can be recorded.
 - An edit must leave the end in the future (an outage that is over can no longer be edited), and a changed start must also be in the future.
-- An outage can be deleted at any time.
+- An outage can be deleted at any time, unless it has been added to the SLA exemptions.
 
 **Record format** (`outages/<year>-outages.jsonl`, in the file of the year the outage starts, sorted by start time; `outages/index.json` lists the files):
 

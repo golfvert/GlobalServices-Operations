@@ -6,6 +6,8 @@ The issue body holds a JSON block with an "action":
   update  - replace the fields of exemption "id"
   delete  - remove exemption "id"
 (An entry without "action" is treated as "create", for issues opened before edits existed.)
+A create may carry "outage": the id of a planned outage that is over, recorded as this exemption
+(from outages.html). Each outage can be transferred once; the field is kept by later updates.
 
 Data lives in one JSON Lines file per year, chosen by the year of the start time:
   data/<year>-sla-exemptions.jsonl
@@ -16,6 +18,7 @@ Inputs (environment variables, set by the workflow):
 Optional:
   CONFIG_PATH (default config/global-services.json)
   DATA_DIR    (default data)
+  OUTAGES_DIR (default outages)
   RESULT_PATH (default ingest-result.md)  - Markdown posted back on the issue
   COMMIT_PATH (default ingest-commit.txt) - commit message for the workflow
 
@@ -31,6 +34,7 @@ from datetime import datetime, timezone
 
 CONFIG_PATH = os.environ.get("CONFIG_PATH", "config/global-services.json")
 DATA_DIR = os.environ.get("DATA_DIR", "data")
+OUTAGES_DIR = os.environ.get("OUTAGES_DIR", "outages")
 RESULT_PATH = os.environ.get("RESULT_PATH", "ingest-result.md")
 COMMIT_PATH = os.environ.get("COMMIT_PATH", "ingest-commit.txt")
 LEGACY_PATH = os.path.join(DATA_DIR, "sla-exemptions.jsonl")
@@ -40,7 +44,7 @@ ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 ALLOWED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 ALL = "all"  # global_service value meaning "every service of service_type"
 FIELD_KEYS = {"global_service", "service_type", "start", "end", "exemption_hours", "comment"}
-ENTRY_KEYS = {"schema_version", "action", "id"} | FIELD_KEYS
+ENTRY_KEYS = {"schema_version", "action", "id", "outage"} | FIELD_KEYS
 
 
 def write(path, text):
@@ -104,6 +108,16 @@ def save_all(records):
     write(os.path.join(DATA_DIR, "index.json"), json.dumps({"files": index}, indent=2) + "\n")
 
 
+def load_outages():
+    """Return {id: record} of the planned outages (outages/<year>-outages.jsonl)."""
+    records = {}
+    for path in glob.glob(os.path.join(OUTAGES_DIR, "*-outages.jsonl")):
+        if re.match(r"^\d{4}-outages\.jsonl$", os.path.basename(path)):
+            for rec in read_jsonl(path):
+                records[rec["issue"]] = rec
+    return records
+
+
 # ---------- parsing and validation ----------
 
 def extract_entry(body):
@@ -165,6 +179,27 @@ def validate_fields(entry, cfg):
         errors.append(f"`comment` must be at most {cfg['comment_max_length']} characters.")
 
     return errors, start, end
+
+
+def validate_outage(entry, records):
+    """Check the "outage" of a create: an existing outage that is over, not yet transferred,
+    with the same service, start and end as the exemption."""
+    oid = entry["outage"]
+    if not isinstance(oid, int) or isinstance(oid, bool):
+        return ["`outage` must be the number of a planned outage."]
+    out = load_outages().get(oid)
+    if out is None:
+        return [f"Planned outage #{oid} was not found."]
+    errors = []
+    if datetime.strptime(out["end"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) > datetime.now(timezone.utc):
+        errors.append(f"Planned outage #{oid} is not over yet.")
+    for k in ("global_service", "service_type", "start", "end"):
+        if entry.get(k) != out[k]:
+            errors.append(f"`{k}` must be `{out[k]}`, as in planned outage #{oid}.")
+    done = [r["issue"] for r in records.values() if r.get("outage") == oid]
+    if done:
+        errors.append(f"Planned outage #{oid} has already been recorded as exemption #{done[0]}.")
+    return errors
 
 
 def fields_from(entry, start, end):
@@ -258,9 +293,12 @@ def main():
         if "id" in entry:
             return reject("A new exemption must not carry an `id`.")
         errors, start, end = validate_fields(entry, cfg)
+        if "outage" in entry:
+            errors += validate_outage(entry, records)
         if errors:
             return reject(errors)
         rec = {"schema_version": 1, "issue": issue, **fields_from(entry, start, end),
+               **({"outage": entry["outage"]} if "outage" in entry else {}),
                "submitted_by": author, "submitted_at": os.environ.get("ISSUE_CREATED_AT", "") or now_iso()}
         records[issue] = rec
         save_all(records)
@@ -270,6 +308,8 @@ def main():
         return 0
 
     # update / delete
+    if "outage" in entry:
+        return reject("`outage` can only be given when the exemption is created.")
     target = entry.get("id")
     if not isinstance(target, int) or isinstance(target, bool):
         return reject("`id` must be the number of the exemption to change.")
