@@ -21,12 +21,12 @@
   td.svc { white-space: nowrap; }
   td.when { white-space: nowrap; font-variant-numeric: tabular-nums; }
   td.desc { min-width: 220px; max-width: 380px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  td.actions { white-space: nowrap; }
+  td.actions, th.actions { white-space: nowrap; position: sticky; right: 0; background: var(--card); box-shadow: -1px 0 0 var(--border); }
   .icon-btn { background: transparent; color: var(--muted); padding: 6px; border-radius: 6px; line-height: 0; }
   .icon-btn:hover { background: var(--code); color: var(--text); }
   .icon-btn.danger:hover { color: var(--error); }
   .icon-btn svg { width: 18px; height: 18px; }
-  tr.confirm td { background: var(--code); }
+  tr.confirm td { background: var(--code); position: static; }
   .confirm-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .confirm-box button { padding: 6px 12px; font-size: .9rem; }
   .confirm-box .danger { background: var(--error); color: #fff; }
@@ -65,7 +65,7 @@
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>#</th><th>Global Service</th><th>Status</th><th>Start</th><th>End</th><th>Duration</th><th>Description</th><th>Submitted by</th><th><span class="visually-hidden">Actions</span></th></tr>
+        <tr><th>#</th><th>Global Service</th><th>Status</th><th>Start</th><th>End</th><th>Duration</th><th>Description</th><th>Submitted by</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr>
       </thead>
       <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
     </table>
