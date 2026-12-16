@@ -25,6 +25,7 @@
   .icon-btn { background: transparent; color: var(--muted); padding: 6px; border-radius: 6px; line-height: 0; }
   .icon-btn:hover { background: var(--code); color: var(--text); }
   .icon-btn.danger:hover { color: var(--error); }
+  .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
   .icon-btn svg { width: 18px; height: 18px; }
   tr.confirm td { background: var(--code); position: static; }
   .confirm-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -45,7 +46,7 @@
   </nav>
 
   <h1>Planned outages</h1>
-  <p class="lead">Edit <span aria-hidden="true">✎</span> or delete <span aria-hidden="true">🗑</span> an outage. Once an outage is over, the shield icon turns it into an SLA exemption of at most 4 hours, which you can then change with the pen on the exemptions page. Each change opens a prefilled GitHub issue; the data file is updated about a minute after you press <strong>Create</strong>. Only the GitHub users linked to a Global Service can change its outages, and an outage that is over can no longer be edited. All times are UTC.</p>
+  <p class="lead">Edit <span aria-hidden="true">✎</span> or delete <span aria-hidden="true">🗑</span> an outage. Once an outage is over, the shield <span aria-hidden="true">🛡</span> adds it to the SLA exemptions with at most 4 hours, which you can then change with the pen on the exemptions page. An outage added to the exemptions can no longer be edited, deleted or added again. Each change opens a prefilled GitHub issue; the data file is updated about a minute after you press <strong>Create</strong>. Only the GitHub users linked to a Global Service can change its outages, and an outage that is over can no longer be edited. All times are UTC.</p>
 
   <div class="notice" id="notice" hidden></div>
 
@@ -82,7 +83,7 @@
   const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
   const SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>';
   const EXEMPTION_MAX_HOURS = 4; // hours given to an exemption made from an outage; change it later on the exemptions page
-  let cfg, ocfg, repo, records = [];
+  let cfg, ocfg, repo, records = [], exempted = {};
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -120,13 +121,18 @@
         <td class="num">${esc(duration(r.duration_minutes))}</td>
         <td class="desc">${esc(r.comment)}</td>
         <td>${esc(r.updated_by ? `${r.submitted_by} (edited by ${r.updated_by})` : r.submitted_by)}</td>
-        <td class="actions">
-          ${state(r)[0] === 'over'
-            ? `<button type="button" class="icon-btn" data-act="exempt" title="Add as SLA exemption" aria-label="Add outage ${r.issue} as an SLA exemption">${SHIELD}</button>`
-            : `<button type="button" class="icon-btn" data-act="edit" title="Edit" aria-label="Edit outage ${r.issue}">${PEN}</button>`}
-          <button type="button" class="icon-btn danger" data-act="delete" title="Delete" aria-label="Delete outage ${r.issue}">${BIN}</button>
-        </td>
+        <td class="actions">${actions(r)}</td>
       </tr>`).join('');
+  }
+
+  // A transferred outage (recorded as an exemption) keeps no button; the ingest scripts refuse changes too.
+  function actions(r) {
+    const ex = exempted[r.issue];
+    if (ex) return `<a href="https://github.com/${esc(repo)}/issues/${ex}" target="_blank" rel="noopener" title="Recorded as SLA exemption #${ex}">Exemption #${ex}</a>`;
+    const over = state(r)[0] === 'over';
+    return `<button type="button" class="icon-btn" data-act="edit" ${over ? 'disabled title="An outage that is over can no longer be edited"' : 'title="Edit"'} aria-label="Edit outage ${r.issue}">${PEN}</button>`
+      + `<button type="button" class="icon-btn danger" data-act="delete" title="Delete" aria-label="Delete outage ${r.issue}">${BIN}</button>`
+      + `<button type="button" class="icon-btn" data-act="exempt" ${over ? 'title="Add to the SLA exemptions"' : 'disabled title="Can be added to the SLA exemptions once the outage is over"'} aria-label="Add outage ${r.issue} to the SLA exemptions">${SHIELD}</button>`;
   }
 
   function askDelete(tr, rec) {
@@ -157,6 +163,7 @@
     const payload = {
       schema_version: 1,
       action: 'create',
+      outage: rec.issue,
       global_service: rec.global_service,
       service_type: rec.service_type,
       start: rec.start,
@@ -196,6 +203,13 @@
     } catch (err) {
       records = [];
       notice('Could not load ' + SLA.outageFileForYear(y) + ' (' + err.message + ').', true);
+    }
+    // An exemption made from an outage has the same start, so it is in the same year's file.
+    exempted = {};
+    try {
+      for (const e of await SLA.loadYear(repo, y)) if (Number.isInteger(e.outage)) exempted[e.outage] = e.issue;
+    } catch (err) {
+      notice('Could not load ' + SLA.fileForYear(y) + ' (' + err.message + ').', true);
     }
     const ids = [...new Set(records.map((r) => r.global_service))].sort();
     const keep = $('filter').value;
