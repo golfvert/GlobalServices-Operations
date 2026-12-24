@@ -52,8 +52,8 @@
    "month": "2026-12",
    "complete": false,
    "period_start": "2026-12-01T00:00:00Z",
-   "period_end": "2026-12-24T17:04:50Z",
-   "query_time": "2026-12-24T17:04:50Z",
+   "period_end": "2026-12-24T21:56:27Z",
+   "query_time": "2026-12-24T21:56:27Z",
    "caches": {
     "cn-cma-global-cache": {
      "prometheus_breach_hours": 100,
@@ -76,14 +76,14 @@
      "sla_breaches": 3
     },
     "kr-kma-global-cache": {
-     "prometheus_breach_hours": 7,
+     "prometheus_breach_hours": 6,
      "exempted_hours": 3,
-     "sla_breaches": 4
+     "sla_breaches": 3
     },
     "sa-ncm-global-cache": {
-     "prometheus_breach_hours": 242,
+     "prometheus_breach_hours": 236,
      "exempted_hours": 3,
-     "sla_breaches": 239
+     "sla_breaches": 233
     }
    }
   }
