@@ -4,7 +4,7 @@ Pages on GitHub Pages, at `https://golfvert.github.io/GlobalServices-Operations/
 
 - `index.html`: the form to add an exemption (also used to edit one).
 - `manage.html`: the list of exemptions for a year, with a pen icon to edit and a bin icon to delete each entry.
-- `results.html`: monthly Global Cache SLA breaches.
+- `sla-globalcache.html`: monthly Global Cache SLA breaches.
 - `outage.html` and `outages.html`: a separate app to announce, view and edit planned Global Service outages (see [Planned outages](#planned-outages)).
 
 ## How it works
@@ -23,7 +23,7 @@ The issue trail doubles as an audit log: who added, changed or deleted what, and
 |---|---|
 | `index.html` | Add or edit form (plain HTML/JS, no build step) |
 | `manage.html` | List, edit and delete page |
-| `results.html` | Monthly Global Cache SLA results page |
+| `sla-globalcache.html` | Monthly Global Cache SLA results page |
 | `assets/` | Shared script and stylesheet |
 | `config/global-services.json` | List of Global Services and form settings. Edit this to add or retire a service |
 | `data/<year>-sla-exemptions.jsonl` | The data: one JSON object per line, in the file of the year the exemption **started** |
@@ -119,11 +119,11 @@ Every run also rebuilds, in `results/global-cache/`:
 |---|---|
 | `sla.json` | Grafana: one row per month and Global Cache (`month`, `month_start`, `global_cache`, `prometheus_breach_hours`, `exempted_hours`, `sla_breaches`, `complete`, `query_time`) |
 | `sla.csv` | Same rows as CSV, for spreadsheets or Grafana |
-| `index.json` | Every month, including months Prometheus returned no data for. Read by `results.html` |
+| `index.json` | Every month, including months Prometheus returned no data for. Read by `sla-globalcache.html` |
 
 `python3 scripts/global_cache_sla.py --export-only` rebuilds them without querying Prometheus.
 
-**Results page:** `results.html` shows:
+**Results page:** `sla-globalcache.html` shows:
 
 - **Month view:** status (complete or in progress), Prometheus query time, and per cache the breached hours, exempted hours and SLA breaches. Numbers are never added up across caches.
 - **Overview, last 12 months:** SLA breaches per cache and month. Red above 14, light blue from 1 to 14, grey at 0, "·" when there is no data.
@@ -131,7 +131,7 @@ Every run also rebuilds, in `results/global-cache/`:
 
 **Refresh button:** *Refresh from Prometheus* opens the workflow on GitHub; press *Run workflow* there (collaborators only). The page checks for new results every 15 seconds and redraws itself when they arrive. The page cannot query Prometheus directly, because the password must stay in the repository secrets.
 
-The thresholds are constants at the top of the script in `results.html` (`RED_ABOVE`, `TERMINATE_ABOVE`, `SUSPEND_ABOVE`).
+The thresholds are constants at the top of the script in `sla-globalcache.html` (`RED_ABOVE`, `TERMINATE_ABOVE`, `SUSPEND_ABOVE`).
 
 **Grafana** (Infinity data source plugin, `yesoreyeram-infinity-datasource`):
 
