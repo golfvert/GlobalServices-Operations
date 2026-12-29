@@ -8,7 +8,7 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-29T22:06:04Z"
+  "query_time": "2026-12-29T22:07:12Z"
  },
  {
   "month": "2026-12",
@@ -19,18 +19,18 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-29T22:06:04Z"
+  "query_time": "2026-12-29T22:07:12Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_broker": "fr-meteofrance-global-broker",
   "prometheus_breach_hours": 0,
-  "exempted_hours": 2,
+  "exempted_hours": 0,
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-29T22:06:04Z"
+  "query_time": "2026-12-29T22:07:12Z"
  },
  {
   "month": "2026-12",
@@ -41,6 +41,6 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-29T22:06:04Z"
+  "query_time": "2026-12-29T22:07:12Z"
  }
 ]

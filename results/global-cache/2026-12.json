@@ -2,10 +2,10 @@
   "month": "2026-12",
   "complete": false,
   "period_start": "2026-12-01T00:00:00Z",
-  "period_end": "2026-12-29T22:06:04Z",
-  "computed_at": "2026-12-29T22:06:04Z",
-  "query": "count_over_time(wmo_wis2:scgc_cache_sla_met_combined_broad:1h[2498764s]) - sum_over_time(wmo_wis2:scgc_cache_sla_met_combined_broad:1h[2498764s])",
-  "query_time": "2026-12-29T22:06:04Z",
+  "period_end": "2026-12-29T22:07:12Z",
+  "computed_at": "2026-12-29T22:07:12Z",
+  "query": "count_over_time(wmo_wis2:scgc_cache_sla_met_combined_broad:1h[2498832s]) - sum_over_time(wmo_wis2:scgc_cache_sla_met_combined_broad:1h[2498832s])",
+  "query_time": "2026-12-29T22:07:12Z",
   "metric": "wmo_wis2:scgc_cache_sla_met_combined_broad:1h",
   "caches": {
     "cn-cma-global-cache": {
