@@ -100,13 +100,19 @@ sla_breaches = max(0, prometheus_breach_hours - exempted_hours)
 
 The two `sla_met` flags follow appendix A of the [Guide to WIS, Volume II](https://wmo-im.github.io/wis2-guide/guide/wis2-guide-APPROVED.html): an hour is met when both KPIs pass (cache completeness and downloads, or message completeness and connection). They are recording rules on the Prometheus server. The flag for each month is set in `SERVICES` in `scripts/service_sla.py`.
 
-**Finished months:** once a full month has been saved, its `prometheus_breach_hours` are kept, even when Prometheus no longer holds all of its hours. Exemption changes still update `exempted_hours` and `sla_breaches`. To count a month again, delete its file in the results folder and run the workflow: only do this while Prometheus still holds the whole month. Prometheus must therefore keep a little more than one month of data (`--storage.tsdb.retention.time`, for example `60d`; the default is only 15 days).
+**Disputed hours (Global Brokers):** message completeness is measured against the highest count of any broker, so a broker that publishes too much can make the others fail. `disputed_hours` counts the breached hours where the counts alone cannot show who is right: the broker was connected and failed only message completeness, and no more than half of the connected brokers were within 5% of the highest count (e.g. two against two). It comes from `sum_over_time(wmo_wis2:scgb_sla_disputed:1h[R])`.
+
+- Disputed hours are for information: they stay in `prometheus_breach_hours` and are never subtracted automatically.
+- After investigation, if the low brokers were right or it cannot be settled, record an exemption for each of them with the number of disputed hours. Avoid "All Global Brokers" here: it could cancel unrelated breaches of the other brokers.
+- The value is empty when Prometheus has no such flag for the month.
+
+**Finished months:** once a full month has been saved, its `prometheus_breach_hours` and `disputed_hours` are kept, even when Prometheus no longer holds all of its hours. Exemption changes still update `exempted_hours` and `sla_breaches`. To count a month again, delete its file in the results folder and run the workflow: only do this while Prometheus still holds the whole month. Prometheus must therefore keep a little more than one month of data (`--storage.tsdb.retention.time`, for example `60d`; the default is only 15 days).
 
 **Authentication:** the Prometheus requests use HTTP basic authentication with the repository secrets `USERNAME` and `PASSWORD` (*Settings → Secrets and variables → Actions*).
 
 **When it runs:** every hour (5 minutes past, UTC; GitHub can delay scheduled runs by a few minutes), automatically after an exemption is created, edited or deleted, if it is a Global Cache or Global Broker exemption whose start (before or after an edit) is on or after the 1st of the month six months ago. It can also be run by hand from the Actions tab (*Compute monthly SLA breaches → Run workflow*).
 
-**Output:** `results/global-cache/<YYYY-MM>.json` and `results/global-broker/<YYYY-MM>.json`, one file per month (in the Global Broker files, `caches` is called `brokers`):
+**Output:** `results/global-cache/<YYYY-MM>.json` and `results/global-broker/<YYYY-MM>.json`, one file per month (in the Global Broker files, `caches` is called `brokers` and each broker also has `disputed_hours`):
 
 ```json
 {
@@ -128,7 +134,7 @@ Every run also rebuilds, in `results/global-cache/` and `results/global-broker/`
 
 | File | Use |
 |---|---|
-| `sla.json` | Grafana: one row per month and service (`month`, `month_start`, `global_cache` or `global_broker`, `prometheus_breach_hours`, `exempted_hours`, `sla_breaches`, `complete`, `query_time`) |
+| `sla.json` | Grafana: one row per month and service (`month`, `month_start`, `global_cache` or `global_broker`, `prometheus_breach_hours`, `exempted_hours`, `sla_breaches`, `disputed_hours` for Global Brokers only, `complete`, `query_time`) |
 | `sla.csv` | Same rows as CSV, for spreadsheets or Grafana |
 | `index.json` | Every month, including months Prometheus returned no data for. Read by the results pages |
 
@@ -136,7 +142,7 @@ Every run also rebuilds, in `results/global-cache/` and `results/global-broker/`
 
 **Results pages:** `sla-globalcache.html` and `sla-globalbroker.html` share `assets/sla-results.js` and `assets/sla-results.css`. Each shows:
 
-- **Month view:** status (complete or in progress), Prometheus query time, and per service the breached hours, exempted hours and SLA breaches. Numbers are never added up across services.
+- **Month view:** status (complete or in progress), Prometheus query time, and per service the breached hours (with the disputed hours for Global Brokers), exempted hours and SLA breaches. Numbers are never added up across services.
 - **Overview, last 12 months:** SLA breaches per service and month. Red above 14, light blue from 1 to 14, grey at 0, "·" when there is no data.
 - **Last 12 months** (rolling, not a calendar year): number of faulty months (red cells) per service and its status: *To be terminated* (more than 6 faulty months), *To be suspended* (more than 3), otherwise *Satisfactory*. The current month counts as soon as it is above 14; months without data do not count as faulty.
 
