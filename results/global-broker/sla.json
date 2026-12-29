@@ -6,7 +6,8 @@
   "prometheus_breach_hours": null,
   "exempted_hours": 2,
   "sla_breaches": null,
+  "disputed_hours": null,
   "complete": false,
-  "query_time": "2026-12-29T07:50:11Z"
+  "query_time": "2026-12-29T07:54:13Z"
  }
 ]
