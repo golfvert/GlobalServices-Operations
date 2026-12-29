@@ -1,2 +1,5 @@
 month,month_start,global_broker,prometheus_breach_hours,exempted_hours,sla_breaches,disputed_hours,complete,query_time
-2026-12,2026-12-01T00:00:00Z,fr-meteofrance-global-broker,,2,,,false,2026-12-29T07:54:13Z
+2026-12,2026-12-01T00:00:00Z,br-inmet-global-broker,0,0,0,0,false,2026-12-29T16:20:36Z
+2026-12,2026-12-01T00:00:00Z,cn-cma-global-broker,0,0,0,0,false,2026-12-29T16:20:36Z
+2026-12,2026-12-01T00:00:00Z,fr-meteofrance-global-broker,0,2,0,0,false,2026-12-29T16:20:36Z
+2026-12,2026-12-01T00:00:00Z,us-noaa-global-broker,1,0,1,0,false,2026-12-29T16:20:36Z
