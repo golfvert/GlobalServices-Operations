@@ -1,0 +1,12 @@
+[
+ {
+  "month": "2026-12",
+  "month_start": "2026-12-01T00:00:00Z",
+  "global_broker": "fr-meteofrance-global-broker",
+  "prometheus_breach_hours": null,
+  "exempted_hours": 2,
+  "sla_breaches": null,
+  "complete": false,
+  "query_time": "2026-12-29T07:50:11Z"
+ }
+]

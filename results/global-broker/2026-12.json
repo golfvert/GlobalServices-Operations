@@ -1,0 +1,20 @@
+{
+  "month": "2026-12",
+  "complete": false,
+  "period_start": "2026-12-01T00:00:00Z",
+  "period_end": "2026-12-29T07:50:11Z",
+  "computed_at": "2026-12-29T07:50:11Z",
+  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[2447411s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[2447411s])",
+  "query_time": "2026-12-29T07:50:11Z",
+  "metric": "wmo_wis2:scgb_sla_met:1h",
+  "brokers": {
+    "fr-meteofrance-global-broker": {
+      "prometheus_breach_hours": null,
+      "exempted_hours": 2,
+      "exemption_ids": [
+        51
+      ],
+      "sla_breaches": null
+    }
+  }
+}
