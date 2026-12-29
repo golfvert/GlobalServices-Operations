@@ -1,5 +1,5 @@
-// Shared helpers for the exemption pages (index.html, manage.html, sla-globalcache.html)
-// and the outage pages (outage.html, outages.html).
+// Shared helpers for the exemption pages (index.html, manage.html), the SLA results pages
+// (sla-globalcache.html, sla-globalbroker.html) and the outage pages (outage.html, outages.html).
 window.SLA = (() => {
   const DATA_DIR = 'data';
   const fileForYear = (year) => `${DATA_DIR}/${year}-sla-exemptions.jsonl`;

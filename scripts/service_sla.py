@@ -1,27 +1,30 @@
 #!/usr/bin/env python3
-"""Compute monthly SLA breaches per Global Cache.
+"""Compute monthly SLA breaches per Global Cache and per Global Broker.
 
-For each month in the window (the 6 previous full months plus the current month so far):
+For each service type in SERVICES and each month in the window (the 6 previous full months plus the
+current month so far):
   prometheus_breach_hours = count_over_time(METRIC[month]) - sum_over_time(METRIC[month])
-  exempted_hours          = sum of exemption_hours of Global Cache exemptions that START in that month
-                            (an exemption with global_service "all" counts for every Global Cache)
+  exempted_hours          = sum of exemption_hours of the service's exemptions that START in that month
+                            (an exemption with global_service "all" counts for every service of its type)
   sla_breaches            = max(0, prometheus_breach_hours - exempted_hours)
 
 Full months are queried at the first second of the next month with a range equal to the month's length.
 The current month is queried at "now" with a range from the 1st of the month 00:00 UTC.
+Once a full month has been saved, its prometheus_breach_hours are kept even if Prometheus no longer holds
+all of its hours; only the exempted hours are updated. Delete the month's file to count it again.
+METRIC can change from one month to the next (see SERVICES); months before the first metric are skipped.
 
-Results go to results/global-cache/<YYYY-MM>.json (one file per month), and every run also rebuilds
-results/global-cache/sla.json and sla.csv (one row per month and cache, for Grafana) and index.json
+Results go to results/<dir>/<YYYY-MM>.json (one file per month), and every run also rebuilds
+results/<dir>/sla.json and sla.csv (one row per month and service, for Grafana) and index.json
 (every month, for the results page).
-Run with --export-only to rebuild those two files without querying Prometheus. Months outside the window are
+Run with --export-only to rebuild those files without querying Prometheus. Months outside the window are
 never touched, so closed history stays as it was last computed.
 
 Environment (all optional):
   PROMETHEUS_URL  default https://globalbroker.meteo.fr/prometheus
-  SLA_METRIC      default wmo_wis2:scgc_cache_sla_met_combined_broad:1h
   SLA_MONTHS      number of full months before the current one, default 6
   DATA_DIR        default data
-  RESULTS_DIR     default results/global-cache
+  RESULTS_DIR     default results
   PROMETHEUS_USERNAME, PROMETHEUS_PASSWORD
                   HTTP basic authentication (the workflow passes the USERNAME and PASSWORD secrets)
   NOW             override "now" (ISO 8601 UTC, e.g. 2026-12-03T20:00:00Z), for tests
@@ -38,13 +41,31 @@ import urllib.request
 from datetime import datetime, timezone
 
 PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "https://globalbroker.meteo.fr/prometheus").rstrip("/")
-METRIC = os.environ.get("SLA_METRIC", "wmo_wis2:scgc_cache_sla_met_combined_broad:1h")
 MONTHS = int(os.environ.get("SLA_MONTHS", "6"))
 DATA_DIR = os.environ.get("DATA_DIR", "data")
 CONFIG_PATH = os.environ.get("CONFIG_PATH", "config/global-services.json")
-RESULTS_DIR = os.environ.get("RESULTS_DIR", "results/global-cache")
-SERVICE_TYPE = "Global Cache"
-ALL = "all"  # global_service value of an exemption covering every Global Cache
+RESULTS_DIR = os.environ.get("RESULTS_DIR", "results")
+ALL = "all"  # global_service value of an exemption covering every service of its type
+
+# type:    service_type in the configuration and the exemptions
+# dir:     folder under RESULTS_DIR
+# key:     name of the services object in the results files
+# column:  name of the service column in sla.json and sla.csv
+# label:   Prometheus label holding the service id
+# metrics: [(first month, hourly flag: 1 = SLA met, 0 = breach)], oldest first
+SERVICES = [
+    {
+        "type": "Global Cache", "dir": "global-cache", "key": "caches",
+        "column": "global_cache", "label": "global_cache",
+        "metrics": [("0000-00", "wmo_wis2:scgc_cache_sla_met_combined_broad:1h"),
+                    ("2027-01", "wmo_wis2:scgc_sla_met:1h")],  # WIS2 Guide, appendix A.2
+    },
+    {
+        "type": "Global Broker", "dir": "global-broker", "key": "brokers",
+        "column": "global_broker", "label": "centre_id",
+        "metrics": [("2026-12", "wmo_wis2:scgb_sla_met:1h")],  # WIS2 Guide, appendix A.1
+    },
+]
 
 
 def utc(dt_str):
@@ -86,8 +107,17 @@ def periods(now, months=MONTHS):
     return out
 
 
-def query(range_seconds, at):
-    q = f"count_over_time({METRIC}[{range_seconds}s]) - sum_over_time({METRIC}[{range_seconds}s])"
+def metric_for(svc, month):
+    """Hourly flag to use for a month (YYYY-MM), None before the first one."""
+    found = None
+    for first, metric in svc["metrics"]:
+        if month >= first:
+            found = metric
+    return found
+
+
+def query(metric, label, range_seconds, at):
+    q = f"count_over_time({metric}[{range_seconds}s]) - sum_over_time({metric}[{range_seconds}s])"
     url = f"{PROMETHEUS_URL}/api/v1/query?" + urllib.parse.urlencode({"query": q, "time": int(at.timestamp())})
     headers = {"Accept": "application/json", "User-Agent": "sla-exemption-action"}
     user, password = os.environ.get("PROMETHEUS_USERNAME", ""), os.environ.get("PROMETHEUS_PASSWORD", "")
@@ -101,18 +131,18 @@ def query(range_seconds, at):
         raise RuntimeError(f"Prometheus error: {payload.get('error', payload)}")
     result = {}
     for item in payload["data"]["result"]:
-        cache = item["metric"].get("global_cache")
-        if cache:
-            result[cache] = float(item["value"][1])
+        service = item["metric"].get(label)
+        if service:
+            result[service] = float(item["value"][1])
     return result, q
 
 
-def load_exemptions():
+def load_exemptions(service_type):
     recs = []
     for path in sorted(glob.glob(os.path.join(DATA_DIR, "*-sla-exemptions.jsonl"))):
         with open(path, encoding="utf-8") as fh:
             recs += [json.loads(l) for l in fh if l.strip()]
-    return [r for r in recs if r.get("service_type") == SERVICE_TYPE]
+    return [r for r in recs if r.get("service_type") == service_type]
 
 
 def same_as_existing(path, doc):
@@ -126,30 +156,47 @@ def same_as_existing(path, doc):
     return strip(old) == strip(doc)
 
 
+def saved_breach_hours(path, metric):
+    """{service: breach hours} already saved for a full month with the same metric, else {}. A month saved
+    while it was still in progress, or a service saved without a count, is not included."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        old = json.load(fh)
+    if not old.get("complete") or old.get("metric") != metric:
+        return {}
+    services = next((old[svc["key"]] for svc in SERVICES if svc["key"] in old), {})
+    return {c: v["prometheus_breach_hours"] for c, v in services.items() if v["prometheus_breach_hours"] is not None}
+
+
 def as_number(x):
     return int(x) if float(x).is_integer() else round(x, 3)
 
 
-def configured_caches():
-    """Global Cache ids listed in the service list. Only these are reported; anything else
-    Prometheus returns (e.g. a retired cache) is ignored."""
+def configured_services(service_type):
+    """Ids of this type listed in the service list. Only these are reported; anything else
+    Prometheus returns (e.g. a retired service) is ignored."""
     with open(CONFIG_PATH, encoding="utf-8") as fh:
         cfg = json.load(fh)
-    return {s["id"] for g in cfg["service_types"] if g["type"] == SERVICE_TYPE for s in g["services"]}
+    return {s["id"] for g in cfg["service_types"] if g["type"] == service_type for s in g["services"]}
 
 
-def main():
-    now = get_now()
-    allowed = configured_caches()
-    exemptions = [r for r in load_exemptions() if r["global_service"] in allowed or r["global_service"] == ALL]
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    summary = []
+def compute(svc, now):
+    allowed = configured_services(svc["type"])
+    exemptions = [r for r in load_exemptions(svc["type"]) if r["global_service"] in allowed or r["global_service"] == ALL]
+    results_dir = os.path.join(RESULTS_DIR, svc["dir"])
+    os.makedirs(results_dir, exist_ok=True)
+    print(svc["type"])
 
     for label, start, end, at, complete in periods(now):
         rng = int((end - start).total_seconds())
-        if rng <= 0:
+        metric = metric_for(svc, label)
+        if rng <= 0 or not metric:
             continue
-        raw, q = query(rng, at)
+        path = os.path.join(results_dir, f"{label}.json")
+        raw, q = query(metric, svc["label"], rng, at)
+        if complete:
+            raw.update(saved_breach_hours(path, metric))
         raw = {c: v for c, v in raw.items() if c in allowed}
 
         exempt, ids = {}, {}
@@ -160,14 +207,14 @@ def main():
                     exempt[c] = exempt.get(c, 0) + r["exemption_hours"]
                     ids.setdefault(c, []).append(r["issue"])
 
-        caches = {}
-        for cache in sorted(set(raw) | set(exempt)):
-            b = raw.get(cache)
-            e = exempt.get(cache, 0)
-            caches[cache] = {
+        services = {}
+        for c in sorted(set(raw) | set(exempt)):
+            b = raw.get(c)
+            e = exempt.get(c, 0)
+            services[c] = {
                 "prometheus_breach_hours": None if b is None else as_number(b),
                 "exempted_hours": e,
-                "exemption_ids": sorted(ids.get(cache, [])),
+                "exemption_ids": sorted(ids.get(c, [])),
                 "sla_breaches": None if b is None else as_number(max(0.0, b - e)),
             }
 
@@ -179,69 +226,72 @@ def main():
             "computed_at": iso(now),
             "query": q,
             "query_time": iso(at),
-            "metric": METRIC,
-            "caches": caches,
+            "metric": metric,
+            svc["key"]: services,
         }
-        path = os.path.join(RESULTS_DIR, f"{label}.json")
         if not complete or not same_as_existing(path, doc):
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(doc, fh, indent=2, ensure_ascii=False)
                 fh.write("\n")
-        summary.append((label, caches))
+        print(f"  {label}: " + ", ".join(f"{c}={v['sla_breaches']}" for c, v in services.items()))
+    export_flat(svc)
 
-    for label, caches in summary:
-        line = ", ".join(f"{c}={v['sla_breaches']}" for c, v in caches.items())
-        print(f"{label}: {line}")
-    export_flat()
+
+def main():
+    now = get_now()
+    for svc in SERVICES:
+        compute(svc, now)
     return 0
 
 
 # ---------- flat export for Grafana (Infinity data source) and the results page ----------
 
-EXPORT_FIELDS = ["month", "month_start", "global_cache", "prometheus_breach_hours", "exempted_hours",
-                 "sla_breaches", "complete", "query_time"]
-
-
-def export_flat():
-    """Write sla.json, sla.csv (one row per month and Global Cache) and index.json (all months) in RESULTS_DIR."""
+def export_flat(svc):
+    """Write sla.json, sla.csv (one row per month and service) and index.json (all months) in the service's folder."""
+    key, column = svc["key"], svc["column"]
+    results_dir = os.path.join(RESULTS_DIR, svc["dir"])
+    os.makedirs(results_dir, exist_ok=True)
+    fields = ["month", "month_start", column, "prometheus_breach_hours", "exempted_hours",
+              "sla_breaches", "complete", "query_time"]
     rows, months = [], []
-    allowed = configured_caches()
-    for path in sorted(glob.glob(os.path.join(RESULTS_DIR, "[0-9][0-9][0-9][0-9]-[0-9][0-9].json"))):
+    allowed = configured_services(svc["type"])
+    for path in sorted(glob.glob(os.path.join(results_dir, "[0-9][0-9][0-9][0-9]-[0-9][0-9].json"))):
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
-        doc["caches"] = {c: v for c, v in doc["caches"].items() if c in allowed}
+        doc[key] = {c: v for c, v in doc[key].items() if c in allowed}
         months.append({k: doc.get(k) for k in ("month", "complete", "period_start", "period_end", "query_time")} |
-                      {"caches": {c: {k: v[k] for k in ("prometheus_breach_hours", "exempted_hours", "sla_breaches")}
-                                  for c, v in sorted(doc["caches"].items())}})
-        for cache, v in sorted(doc["caches"].items()):
+                      {key: {c: {k: v[k] for k in ("prometheus_breach_hours", "exempted_hours", "sla_breaches")}
+                                  for c, v in sorted(doc[key].items())}})
+        for c, v in sorted(doc[key].items()):
             rows.append({
                 "month": doc["month"],
                 "month_start": doc["period_start"],
-                "global_cache": cache,
+                column: c,
                 "prometheus_breach_hours": v["prometheus_breach_hours"],
                 "exempted_hours": v["exempted_hours"],
                 "sla_breaches": v["sla_breaches"],
                 "complete": doc["complete"],
                 "query_time": doc.get("query_time"),
             })
-    with open(os.path.join(RESULTS_DIR, "sla.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(results_dir, "sla.json"), "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
-    with open(os.path.join(RESULTS_DIR, "sla.csv"), "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=EXPORT_FIELDS, lineterminator="\n")
+    with open(os.path.join(results_dir, "sla.csv"), "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow({k: ("" if r[k] is None else str(r[k]).lower() if isinstance(r[k], bool) else r[k])
-                        for k in EXPORT_FIELDS})
+                        for k in fields})
     # Every month, including months Prometheus returned nothing for, for the results page.
-    with open(os.path.join(RESULTS_DIR, "index.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(results_dir, "index.json"), "w", encoding="utf-8") as fh:
         json.dump({"months": months}, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
-    print(f"Exported {len(rows)} rows to {RESULTS_DIR}/sla.json and sla.csv, {len(months)} months to index.json")
+    print(f"Exported {len(rows)} rows to {results_dir}/sla.json and sla.csv, {len(months)} months to index.json")
 
 
 if __name__ == "__main__":
     if "--export-only" in sys.argv:
-        export_flat()
+        for service in SERVICES:
+            export_flat(service)
         sys.exit(0)
     sys.exit(main())

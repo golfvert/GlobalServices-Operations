@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Broker SLA Results</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/sla-results.css">
+</head>
+<body>
+<main>
+  <nav class="top">
+    <a href="index.html">New exemption</a>
+    <a href="manage.html">View and edit exemptions</a>
+    <a href="sla-globalcache.html">SLA GC</a>
+    <a href="sla-globalbroker.html" aria-current="page">SLA GB</a>
+  </nav>
+
+  <h1>Global Broker SLA breaches</h1>
+  <p class="lead">Monthly SLA breaches per Global Broker: hours where the SLA was not met according to Prometheus, minus the exempted hours. All times are UTC.</p>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <div class="refresh">
+    <span id="last-refresh" class="muted-text">Last refresh: …</span>
+    <button type="button" id="refresh-btn" class="secondary">Refresh from Prometheus</button>
+    <span id="refresh-status" role="status"></span>
+  </div>
+
+  <div class="months" id="months" role="group" aria-label="Month"></div>
+
+  <section class="card" id="detail" aria-live="polite">
+    <div class="empty">Loading…</div>
+  </section>
+
+  <section class="card">
+    <h3>Overview: last 12 months</h3>
+    <div class="sub">SLA breaches by month. Red when above 14. Select a month to see its details.</div>
+    <div class="table-wrap" id="heat"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <h3>Last 12 months</h3>
+    <div class="sub" id="rolling-sub"></div>
+    <div class="table-wrap" id="rolling"></div>
+  </section>
+
+  <footer class="downloads">
+    For Grafana and spreadsheets:
+    <a href="results/global-broker/sla.json">sla.json</a>
+    <a href="results/global-broker/sla.csv">sla.csv</a>
+  </footer>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script src="assets/common.js"></script>
+<script src="assets/sla-results.js" data-type="Global Broker" data-key="brokers" data-dir="global-broker"></script>
+</body>
+</html>

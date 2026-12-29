@@ -18,7 +18,7 @@ jobs:
     if: startsWith(github.event.issue.title, '[SLA Exemption]') && github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     outputs:
-      global_cache_sla: ${{ steps.ingest.outputs.global_cache_sla }}
+      service_sla: ${{ steps.ingest.outputs.service_sla }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,11 +70,11 @@ jobs:
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file ingest-result.md
           exit 1
 
-  # Recompute monthly Global Cache SLA breaches when the change concerns a recent Global Cache exemption.
-  global-cache-sla:
+  # Recompute monthly SLA breaches when the change concerns a recent Global Cache or Global Broker exemption.
+  service-sla:
     needs: ingest
-    if: needs.ingest.outputs.global_cache_sla == 'true'
-    uses: ./.github/workflows/global-cache-sla.yml
+    if: needs.ingest.outputs.service_sla == 'true'
+    uses: ./.github/workflows/service-sla.yml
     secrets:
       USERNAME: ${{ secrets.USERNAME }}
       PASSWORD: ${{ secrets.PASSWORD }}
