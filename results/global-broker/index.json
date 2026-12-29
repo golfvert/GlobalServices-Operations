@@ -4,8 +4,8 @@
    "month": "2026-12",
    "complete": false,
    "period_start": "2026-12-01T00:00:00Z",
-   "period_end": "2026-12-29T16:20:36Z",
-   "query_time": "2026-12-29T16:20:36Z",
+   "period_end": "2026-12-29T22:06:04Z",
+   "query_time": "2026-12-29T22:06:04Z",
    "brokers": {
     "br-inmet-global-broker": {
      "prometheus_breach_hours": 0,
@@ -27,8 +27,8 @@
     },
     "us-noaa-global-broker": {
      "prometheus_breach_hours": 1,
-     "exempted_hours": 0,
-     "sla_breaches": 1,
+     "exempted_hours": 1,
+     "sla_breaches": 0,
      "disputed_hours": 0
     }
    }
