@@ -8,10 +8,13 @@ current month so far):
                             (an exemption with global_service "all" counts for every service of its type)
   sla_breaches            = max(0, prometheus_breach_hours - exempted_hours)
 
+A service type can also have a "disputed" flag (see SERVICES). Its hours are reported as disputed_hours, for
+information only: they stay in prometheus_breach_hours and are never subtracted.
+
 Full months are queried at the first second of the next month with a range equal to the month's length.
 The current month is queried at "now" with a range from the 1st of the month 00:00 UTC.
-Once a full month has been saved, its prometheus_breach_hours are kept even if Prometheus no longer holds
-all of its hours; only the exempted hours are updated. Delete the month's file to count it again.
+Once a full month has been saved, its prometheus_breach_hours (and disputed_hours) are kept even if
+Prometheus no longer holds all of its hours; only the exempted hours are updated. Delete the month's file to count it again.
 METRIC can change from one month to the next (see SERVICES); months before the first metric are skipped.
 
 Results go to results/<dir>/<YYYY-MM>.json (one file per month), and every run also rebuilds
@@ -53,6 +56,7 @@ ALL = "all"  # global_service value of an exemption covering every service of it
 # column:  name of the service column in sla.json and sla.csv
 # label:   Prometheus label holding the service id
 # metrics: [(first month, hourly flag: 1 = SLA met, 0 = breach)], oldest first
+# disputed: optional hourly flag, 1 = the breach needs a human decision
 SERVICES = [
     {
         "type": "Global Cache", "dir": "global-cache", "key": "caches",
@@ -64,6 +68,7 @@ SERVICES = [
         "type": "Global Broker", "dir": "global-broker", "key": "brokers",
         "column": "global_broker", "label": "centre_id",
         "metrics": [("2026-12", "wmo_wis2:scgb_sla_met:1h")],  # WIS2 Guide, appendix A.1
+        "disputed": "wmo_wis2:scgb_sla_disputed:1h",
     },
 ]
 
@@ -116,8 +121,8 @@ def metric_for(svc, month):
     return found
 
 
-def query(metric, label, range_seconds, at):
-    q = f"count_over_time({metric}[{range_seconds}s]) - sum_over_time({metric}[{range_seconds}s])"
+def query(q, label, at):
+    """{service: value} for an instant query at the given time."""
     url = f"{PROMETHEUS_URL}/api/v1/query?" + urllib.parse.urlencode({"query": q, "time": int(at.timestamp())})
     headers = {"Accept": "application/json", "User-Agent": "sla-exemption-action"}
     user, password = os.environ.get("PROMETHEUS_USERNAME", ""), os.environ.get("PROMETHEUS_PASSWORD", "")
@@ -134,7 +139,7 @@ def query(metric, label, range_seconds, at):
         service = item["metric"].get(label)
         if service:
             result[service] = float(item["value"][1])
-    return result, q
+    return result
 
 
 def load_exemptions(service_type):
@@ -156,8 +161,8 @@ def same_as_existing(path, doc):
     return strip(old) == strip(doc)
 
 
-def saved_breach_hours(path, metric):
-    """{service: breach hours} already saved for a full month with the same metric, else {}. A month saved
+def saved_hours(path, metric, field):
+    """{service: hours} of a field already saved for a full month with the same metric, else {}. A month saved
     while it was still in progress, or a service saved without a count, is not included."""
     if not os.path.exists(path):
         return {}
@@ -166,7 +171,7 @@ def saved_breach_hours(path, metric):
     if not old.get("complete") or old.get("metric") != metric:
         return {}
     services = next((old[svc["key"]] for svc in SERVICES if svc["key"] in old), {})
-    return {c: v["prometheus_breach_hours"] for c, v in services.items() if v["prometheus_breach_hours"] is not None}
+    return {c: v[field] for c, v in services.items() if v.get(field) is not None}
 
 
 def as_number(x):
@@ -194,9 +199,12 @@ def compute(svc, now):
         if rng <= 0 or not metric:
             continue
         path = os.path.join(results_dir, f"{label}.json")
-        raw, q = query(metric, svc["label"], rng, at)
+        q = f"count_over_time({metric}[{rng}s]) - sum_over_time({metric}[{rng}s])"
+        raw = query(q, svc["label"], at)
+        disputed = query(f"sum_over_time({svc['disputed']}[{rng}s])", svc["label"], at) if "disputed" in svc else {}
         if complete:
-            raw.update(saved_breach_hours(path, metric))
+            raw.update(saved_hours(path, metric, "prometheus_breach_hours"))
+            disputed.update(saved_hours(path, metric, "disputed_hours"))
         raw = {c: v for c, v in raw.items() if c in allowed}
 
         exempt, ids = {}, {}
@@ -217,6 +225,8 @@ def compute(svc, now):
                 "exemption_ids": sorted(ids.get(c, [])),
                 "sla_breaches": None if b is None else as_number(max(0.0, b - e)),
             }
+            if "disputed" in svc:
+                services[c]["disputed_hours"] = as_number(disputed[c]) if c in disputed else None
 
         doc = {
             "month": label,
@@ -251,8 +261,8 @@ def export_flat(svc):
     key, column = svc["key"], svc["column"]
     results_dir = os.path.join(RESULTS_DIR, svc["dir"])
     os.makedirs(results_dir, exist_ok=True)
-    fields = ["month", "month_start", column, "prometheus_breach_hours", "exempted_hours",
-              "sla_breaches", "complete", "query_time"]
+    hours = ["prometheus_breach_hours", "exempted_hours", "sla_breaches"] + (["disputed_hours"] if "disputed" in svc else [])
+    fields = ["month", "month_start", column] + hours + ["complete", "query_time"]
     rows, months = [], []
     allowed = configured_services(svc["type"])
     for path in sorted(glob.glob(os.path.join(results_dir, "[0-9][0-9][0-9][0-9]-[0-9][0-9].json"))):
@@ -260,16 +270,14 @@ def export_flat(svc):
             doc = json.load(fh)
         doc[key] = {c: v for c, v in doc[key].items() if c in allowed}
         months.append({k: doc.get(k) for k in ("month", "complete", "period_start", "period_end", "query_time")} |
-                      {key: {c: {k: v[k] for k in ("prometheus_breach_hours", "exempted_hours", "sla_breaches")}
+                      {key: {c: {k: v.get(k) for k in hours}
                                   for c, v in sorted(doc[key].items())}})
         for c, v in sorted(doc[key].items()):
             rows.append({
                 "month": doc["month"],
                 "month_start": doc["period_start"],
                 column: c,
-                "prometheus_breach_hours": v["prometheus_breach_hours"],
-                "exempted_hours": v["exempted_hours"],
-                "sla_breaches": v["sla_breaches"],
+                **{k: v.get(k) for k in hours},
                 "complete": doc["complete"],
                 "query_time": doc.get("query_time"),
             })

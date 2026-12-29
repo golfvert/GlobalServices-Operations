@@ -42,6 +42,7 @@
     if (!m) { $('detail').innerHTML = '<div class="empty">No results yet.</div>'; return; }
     const rows = Object.entries(m[KEY]).map(([service, v]) => ({ service, ...v }))
       .sort((a, b) => (b.sla_breaches ?? -1) - (a.sla_breaches ?? -1) || a.service.localeCompare(b.service));
+    const disputed = rows.some((r) => 'disputed_hours' in r);  // only some service types have it
     const max = Math.max(1, ...rows.map((r) => r.sla_breaches || 0));
     const head = `
       <div class="month-head">
@@ -56,11 +57,12 @@
     }
     $('detail').innerHTML = head + `
       <div class="table-wrap"><table>
-        <thead><tr><th>${TYPE}</th><th class="num"><span class="long">Breached hours</span><span class="short">Breached h</span></th><th class="num"><span class="long">Exempted hours</span><span class="short">Exempt h</span></th><th><span class="long">SLA breaches</span><span class="short">Breaches</span></th></tr></thead>
+        <thead><tr><th>${TYPE}</th><th class="num"><span class="long">Breached hours</span><span class="short">Breached h</span></th>${disputed ? '<th class="num"><span class="long">of which disputed</span><span class="short">Disputed h</span></th>' : ''}<th class="num"><span class="long">Exempted hours</span><span class="short">Exempt h</span></th><th><span class="long">SLA breaches</span><span class="short">Breaches</span></th></tr></thead>
         <tbody>${rows.map((r) => `
           <tr>
             <td class="cache">${label(r.service)}</td>
-            <td class="num ${r.prometheus_breach_hours ? '' : 'muted'}">${n(r.prometheus_breach_hours)}</td>
+            <td class="num ${r.prometheus_breach_hours ? '' : 'muted'}">${n(r.prometheus_breach_hours)}</td>${disputed ? `
+            <td class="num ${r.disputed_hours ? '' : 'muted'}">${n(r.disputed_hours)}</td>` : ''}
             <td class="num ${r.exempted_hours ? '' : 'muted'}">${n(r.exempted_hours)}</td>
             <td class="bar-cell"><div class="bar">
               <b class="${r.sla_breaches ? '' : 'muted'}">${n(r.sla_breaches)}</b>
@@ -68,7 +70,7 @@
             </div></td>
           </tr>`).join('')}
         </tbody>
-      </table></div>`;
+      </table></div>${disputed ? '<div class="sub note">Disputed: no majority of the connected services agrees with the highest message count, so the counts alone cannot show which one is right. These hours count as breaches unless an exemption is recorded.</div>' : ''}`;
   }
 
   function renderHeat() {
@@ -122,7 +124,7 @@
     const m = months.find((x) => x.month === td.dataset.k);
     const v = m && m[KEY][td.dataset.c];
     tip.innerHTML = `<strong>${esc(td.dataset.c)}</strong><br>${monthName(td.dataset.k)}${!m || m.complete ? '' : ' (in progress)'}<br>` +
-      (v ? `SLA breaches: <strong>${n(v.sla_breaches)}</strong><br>Breached: ${n(v.prometheus_breach_hours)} h · exempted: ${n(v.exempted_hours)} h` : 'No data');
+      (v ? `SLA breaches: <strong>${n(v.sla_breaches)}</strong><br>Breached: ${n(v.prometheus_breach_hours)} h${v.disputed_hours ? ` (${v.disputed_hours} disputed)` : ''} · exempted: ${n(v.exempted_hours)} h` : 'No data');
     tip.style.display = 'block';
     const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
     tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
