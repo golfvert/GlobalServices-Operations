@@ -8,18 +8,18 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-31T00:56:31Z"
+  "query_time": "2026-12-31T07:48:01Z"
  },
  {
   "month": "2026-12",
   "month_start": "2026-12-01T00:00:00Z",
   "global_broker": "cn-cma-global-broker",
-  "prometheus_breach_hours": 0,
+  "prometheus_breach_hours": 2,
   "exempted_hours": 0,
-  "sla_breaches": 0,
+  "sla_breaches": 2,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-31T00:56:31Z"
+  "query_time": "2026-12-31T07:48:01Z"
  },
  {
   "month": "2026-12",
@@ -30,7 +30,7 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-31T00:56:31Z"
+  "query_time": "2026-12-31T07:48:01Z"
  },
  {
   "month": "2026-12",
@@ -41,6 +41,6 @@
   "sla_breaches": 0,
   "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-31T00:56:31Z"
+  "query_time": "2026-12-31T07:48:01Z"
  }
 ]
