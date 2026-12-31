@@ -4,8 +4,8 @@
    "month": "2026-12",
    "complete": false,
    "period_start": "2026-12-01T00:00:00Z",
-   "period_end": "2026-12-30T19:15:29Z",
-   "query_time": "2026-12-30T19:15:29Z",
+   "period_end": "2026-12-31T00:56:31Z",
+   "query_time": "2026-12-31T00:56:31Z",
    "brokers": {
     "br-inmet-global-broker": {
      "prometheus_breach_hours": 0,

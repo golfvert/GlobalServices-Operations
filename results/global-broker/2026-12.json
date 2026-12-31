@@ -2,10 +2,10 @@
   "month": "2026-12",
   "complete": false,
   "period_start": "2026-12-01T00:00:00Z",
-  "period_end": "2026-12-30T19:15:29Z",
-  "computed_at": "2026-12-30T19:15:29Z",
-  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[2574929s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[2574929s])",
-  "query_time": "2026-12-30T19:15:29Z",
+  "period_end": "2026-12-31T00:56:31Z",
+  "computed_at": "2026-12-31T00:56:31Z",
+  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[2595391s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[2595391s])",
+  "query_time": "2026-12-31T00:56:31Z",
   "metric": "wmo_wis2:scgb_sla_met:1h",
   "brokers": {
     "br-inmet-global-broker": {
