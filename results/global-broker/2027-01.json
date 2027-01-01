@@ -1,0 +1,40 @@
+{
+  "month": "2027-01",
+  "complete": false,
+  "period_start": "2027-01-01T00:00:00Z",
+  "period_end": "2027-01-01T03:38:55Z",
+  "computed_at": "2027-01-01T03:38:55Z",
+  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[13135s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[13135s])",
+  "query_time": "2027-01-01T03:38:55Z",
+  "metric": "wmo_wis2:scgb_sla_met:1h",
+  "brokers": {
+    "br-inmet-global-broker": {
+      "prometheus_breach_hours": 0,
+      "exempted_hours": 0,
+      "exemption_ids": [],
+      "sla_breaches": 0,
+      "disputed_hours": 0
+    },
+    "cn-cma-global-broker": {
+      "prometheus_breach_hours": 0,
+      "exempted_hours": 0,
+      "exemption_ids": [],
+      "sla_breaches": 0,
+      "disputed_hours": 0
+    },
+    "fr-meteofrance-global-broker": {
+      "prometheus_breach_hours": 0,
+      "exempted_hours": 0,
+      "exemption_ids": [],
+      "sla_breaches": 0,
+      "disputed_hours": 0
+    },
+    "us-noaa-global-broker": {
+      "prometheus_breach_hours": 0,
+      "exempted_hours": 0,
+      "exemption_ids": [],
+      "sla_breaches": 0,
+      "disputed_hours": 0
+    }
+  }
+}

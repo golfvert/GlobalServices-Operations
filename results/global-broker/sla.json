@@ -7,8 +7,8 @@
   "exempted_hours": 0,
   "sla_breaches": 0,
   "disputed_hours": 0,
-  "complete": false,
-  "query_time": "2026-12-31T22:32:49Z"
+  "complete": true,
+  "query_time": "2027-01-01T00:00:00Z"
  },
  {
   "month": "2026-12",
@@ -18,8 +18,8 @@
   "exempted_hours": 0,
   "sla_breaches": 2,
   "disputed_hours": 0,
-  "complete": false,
-  "query_time": "2026-12-31T22:32:49Z"
+  "complete": true,
+  "query_time": "2027-01-01T00:00:00Z"
  },
  {
   "month": "2026-12",
@@ -29,8 +29,8 @@
   "exempted_hours": 0,
   "sla_breaches": 0,
   "disputed_hours": 0,
-  "complete": false,
-  "query_time": "2026-12-31T22:32:49Z"
+  "complete": true,
+  "query_time": "2027-01-01T00:00:00Z"
  },
  {
   "month": "2026-12",
@@ -40,7 +40,51 @@
   "exempted_hours": 1,
   "sla_breaches": 0,
   "disputed_hours": 0,
+  "complete": true,
+  "query_time": "2027-01-01T00:00:00Z"
+ },
+ {
+  "month": "2027-01",
+  "month_start": "2027-01-01T00:00:00Z",
+  "global_broker": "br-inmet-global-broker",
+  "prometheus_breach_hours": 0,
+  "exempted_hours": 0,
+  "sla_breaches": 0,
+  "disputed_hours": 0,
   "complete": false,
-  "query_time": "2026-12-31T22:32:49Z"
+  "query_time": "2027-01-01T03:38:55Z"
+ },
+ {
+  "month": "2027-01",
+  "month_start": "2027-01-01T00:00:00Z",
+  "global_broker": "cn-cma-global-broker",
+  "prometheus_breach_hours": 0,
+  "exempted_hours": 0,
+  "sla_breaches": 0,
+  "disputed_hours": 0,
+  "complete": false,
+  "query_time": "2027-01-01T03:38:55Z"
+ },
+ {
+  "month": "2027-01",
+  "month_start": "2027-01-01T00:00:00Z",
+  "global_broker": "fr-meteofrance-global-broker",
+  "prometheus_breach_hours": 0,
+  "exempted_hours": 0,
+  "sla_breaches": 0,
+  "disputed_hours": 0,
+  "complete": false,
+  "query_time": "2027-01-01T03:38:55Z"
+ },
+ {
+  "month": "2027-01",
+  "month_start": "2027-01-01T00:00:00Z",
+  "global_broker": "us-noaa-global-broker",
+  "prometheus_breach_hours": 0,
+  "exempted_hours": 0,
+  "sla_breaches": 0,
+  "disputed_hours": 0,
+  "complete": false,
+  "query_time": "2027-01-01T03:38:55Z"
  }
 ]
