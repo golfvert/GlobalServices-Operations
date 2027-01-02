@@ -37,8 +37,8 @@
    "month": "2027-01",
    "complete": false,
    "period_start": "2027-01-01T00:00:00Z",
-   "period_end": "2027-01-02T01:52:18Z",
-   "query_time": "2027-01-02T01:52:18Z",
+   "period_end": "2027-01-02T08:55:54Z",
+   "query_time": "2027-01-02T08:55:54Z",
    "brokers": {
     "br-inmet-global-broker": {
      "prometheus_breach_hours": 0,

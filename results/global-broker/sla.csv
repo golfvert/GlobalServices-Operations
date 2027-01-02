@@ -3,7 +3,7 @@ month,month_start,global_broker,prometheus_breach_hours,exempted_hours,sla_breac
 2026-12,2026-12-01T00:00:00Z,cn-cma-global-broker,2,0,2,0,true,2027-01-01T00:00:00Z
 2026-12,2026-12-01T00:00:00Z,fr-meteofrance-global-broker,0,0,0,0,true,2027-01-01T00:00:00Z
 2026-12,2026-12-01T00:00:00Z,us-noaa-global-broker,1,1,0,0,true,2027-01-01T00:00:00Z
-2027-01,2027-01-01T00:00:00Z,br-inmet-global-broker,0,0,0,0,false,2027-01-02T01:52:18Z
-2027-01,2027-01-01T00:00:00Z,cn-cma-global-broker,0,0,0,0,false,2027-01-02T01:52:18Z
-2027-01,2027-01-01T00:00:00Z,fr-meteofrance-global-broker,0,0,0,0,false,2027-01-02T01:52:18Z
-2027-01,2027-01-01T00:00:00Z,us-noaa-global-broker,0,0,0,0,false,2027-01-02T01:52:18Z
+2027-01,2027-01-01T00:00:00Z,br-inmet-global-broker,0,0,0,0,false,2027-01-02T08:55:54Z
+2027-01,2027-01-01T00:00:00Z,cn-cma-global-broker,0,0,0,0,false,2027-01-02T08:55:54Z
+2027-01,2027-01-01T00:00:00Z,fr-meteofrance-global-broker,0,0,0,0,false,2027-01-02T08:55:54Z
+2027-01,2027-01-01T00:00:00Z,us-noaa-global-broker,0,0,0,0,false,2027-01-02T08:55:54Z
