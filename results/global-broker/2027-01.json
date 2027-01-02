@@ -2,17 +2,17 @@
   "month": "2027-01",
   "complete": false,
   "period_start": "2027-01-01T00:00:00Z",
-  "period_end": "2027-01-02T08:55:54Z",
-  "computed_at": "2027-01-02T08:55:54Z",
-  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[118554s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[118554s])",
-  "query_time": "2027-01-02T08:55:54Z",
+  "period_end": "2027-01-02T16:03:39Z",
+  "computed_at": "2027-01-02T16:03:39Z",
+  "query": "count_over_time(wmo_wis2:scgb_sla_met:1h[144219s]) - sum_over_time(wmo_wis2:scgb_sla_met:1h[144219s])",
+  "query_time": "2027-01-02T16:03:39Z",
   "metric": "wmo_wis2:scgb_sla_met:1h",
   "brokers": {
     "br-inmet-global-broker": {
-      "prometheus_breach_hours": 0,
+      "prometheus_breach_hours": 1,
       "exempted_hours": 0,
       "exemption_ids": [],
-      "sla_breaches": 0,
+      "sla_breaches": 1,
       "disputed_hours": 0
     },
     "cn-cma-global-broker": {
